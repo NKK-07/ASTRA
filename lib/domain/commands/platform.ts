@@ -6,7 +6,8 @@ import { assertPlatformCap } from "../permissions";
 import { actorStamp } from "../stamp";
 import { roleLabel } from "../roles";
 import type { FacilityOrg, Id, Membership, RoleKey } from "../types";
-import { createAccount, type NewAccountInput } from "./auth";
+import type { PasscodeHash } from "../../core/passcode";
+import { assertPasscodeRecord, createAccount, type NewAccountInput } from "./auth";
 import type { Command } from "./types";
 
 export type PlatformMemberRole = "platform_admin" | "mod_oversight";
@@ -34,6 +35,32 @@ export const addPlatformMember: Command<AddPlatformMemberInput, { accountId: Id;
   appendAudit(db, ctx, "account.created", { kind: "account", id: account.id }, { account: account.name }, {});
   appendAudit(db, ctx, "member.added", { kind: "membership", id: membership.id }, { account: account.name, org: org.name, role: input.role }, {});
   return { accountId: account.id, membershipId: membership.id };
+};
+
+export const RESET_SELF_MESSAGE = "Use your account page to change your own passcode.";
+export const RESET_NOT_PLATFORM_ONLY_MESSAGE = "That account also belongs to a firm or a facility, so an admin cannot reset its passcode.";
+
+export interface ResetPasscodeInput { accountId: Id; passcode: PasscodeHash }
+
+/**
+ * A platform admin sets a new initial passcode for another person who works for the platform (an admin or a MoD
+ * oversight account) and makes them choose their own at next sign-in. It covers the case the prototype otherwise cannot:
+ * a platform person who forgot their passcode (review NIT 12). It does not reach firm or facility accounts, so it cannot
+ * be used to act as one; and nobody resets their own passcode here (changePasscode does that, with the current one).
+ */
+export const resetPasscode: Command<ResetPasscodeInput> = (db, ctx, input) => {
+  assertPlatformCap(db, ctx.actor, "platform.manage_people");
+  const actor = ctx.actor!;
+  const target = db.accounts.find((a) => a.id === input?.accountId);
+  if (!target || !db.memberships.some((m) => m.accountId === target.id && m.orgId === actor.orgId)) {
+    throw new DomainError("not_found", "That person does not work for the platform.");
+  }
+  if (target.id === actor.accountId) throw new DomainError("invalid", RESET_SELF_MESSAGE);
+  if (db.memberships.some((m) => m.accountId === target.id && m.orgId !== actor.orgId)) throw new DomainError("forbidden", RESET_NOT_PLATFORM_ONLY_MESSAGE);
+  const next = assertPasscodeRecord(input.passcode);
+  target.passcode = next;
+  target.mustChangePasscode = true;
+  appendAudit(db, ctx, "auth.passcode_reset", { kind: "account", id: target.id }, { account: target.name }, {});
 };
 
 const count = (n: unknown): number => (typeof n === "number" && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0);

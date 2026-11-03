@@ -83,7 +83,7 @@ export default function SignInPage() {
   return (
     <div className="stack">
       <Head title="Sign in" sub="Choose your account, then enter its passcode." />
-      <Banner title="Prototype authentication.">Accounts live only in this browser. Do not use real passcodes. There is no passcode reset: if the only platform admin forgets their passcode, the data can be recovered only from a backup file.</Banner>
+      <Banner title="Prototype authentication.">Accounts live only in this browser. Do not use real passcodes. A platform admin can reset the passcode of another platform person on the People page; firm and facility accounts have no reset here. If the only platform admin forgets theirs, the data can be recovered only from a backup file.</Banner>
       {total === 0 ? (
         <Panel>
           <EmptyState title="No accounts in this browser yet." action={<Link href="/" className="btn">Go to the start page</Link>} />

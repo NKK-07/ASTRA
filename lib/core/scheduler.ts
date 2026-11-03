@@ -69,7 +69,7 @@ export function priorityOf(r: AllocRequestInput, rule: RuleInput, asOf: ISODate)
 export function batchKeyOf(r: AllocRequestInput, rule: RuleInput): string {
   if (!rule.batching) return `solo:${r.id}`;
   const b = r.batch;
-  return [b.family, b.calibre, b.instrumentation, b.safetyTemplate].join("|");
+  return JSON.stringify([b.family, b.calibre, b.instrumentation, b.safetyTemplate]); // not joined with a separator: ("a|b","c") and ("a","b|c") must differ
 }
 
 const minutes = (hours: number) => Math.round(hours * 60);

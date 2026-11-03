@@ -5,7 +5,7 @@ import { logFileAccess } from "./access";
 import { discardChecklistDraft, editChecklistDraft, importChecklistDraft, publishChecklist } from "./checklist";
 import { addFirmDocument, archiveFirmDocument, saveProduct, saveSchemeLink, updateFirmProfile } from "./firm";
 import { deactivateTest, saveBatchingLists, saveTest, updateFacilityProfile } from "./facility";
-import { addPlatformMember, backupExported, confirmRoleGrant, decideVerification } from "./platform";
+import { addPlatformMember, backupExported, confirmRoleGrant, decideVerification, resetPasscode } from "./platform";
 import { registerFacility, registerFirm, resubmitRegistration } from "./registration";
 import { addCustomRole, addFacilityMember, grantRole, revokeRole } from "./staff";
 import { saveRuleVersion } from "./rule";
@@ -31,7 +31,8 @@ export const COMMANDS = {
   decideWaiver, openStage, approveApplication, rejectApplication,
   raiseRequest, respondToRequest, reopenRequest, waiveRequest, withdrawRequest,
   requestSlot, reviewMilestone, addProposal, bump, reinstate, publishWindow,
-  createRecord, addRecordFiles, enterResult, signRecord, sealRecord, recordVerification
+  createRecord, addRecordFiles, enterResult, signRecord, sealRecord, recordVerification,
+  resetPasscode
 } as const satisfies CommandMap;
 
 export type CommandName = keyof typeof COMMANDS;

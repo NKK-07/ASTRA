@@ -12,6 +12,7 @@ export const AUDIT_TEXT = {
   "auth.signed_in": "Signed in",
   "auth.signed_out": "Signed out",
   "auth.passcode_changed": "Changed passcode",
+  "auth.passcode_reset": "Reset the passcode of {account}",
   "member.added": "Added {account} to {org}",
   "role.granted": "Granted role {role} to {account}",
   "role.revoked": "Removed role {role} from {account}",

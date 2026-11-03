@@ -80,10 +80,13 @@ export function parseAllocateInput(x: unknown): AllocateInput | null {
   const w = x.window;
   if (!isObj(w) || !Array.isArray(w.days) || w.days.length < 1 || w.days.length > 31) return null;
   if (!w.days.every((d) => typeof d === "string" && isISODate(d)) || !num(w.dayHours, 1, 24)) return null;
+  if (new Set(w.days as string[]).size !== w.days.length) return null; // a day listed twice would double the room
 
   if (!Array.isArray(x.requests) || x.requests.length > MAX_ALLOCATE_REQUESTS) return null;
   const requests: AllocRequestInput[] = [];
+  const seenIds = new Set<string>();
   for (const r of x.requests) {
+    if (isObj(r) && typeof r.id === "string") { if (seenIds.has(r.id)) return null; seenIds.add(r.id); } // duplicate request ids are refused
     if (!isObj(r) || !str(r.id) || !str(r.firmId) || !num(r.trialHours, 0.01, 24) || !num(r.setupHours, 0, 24) || !time(r.createdAt)) return null;
     const b = r.batch;
     if (!isObj(b) || !str(b.family) || !str(b.calibre) || !str(b.instrumentation) || !str(b.safetyTemplate)) return null;
@@ -94,7 +97,7 @@ export function parseAllocateInput(x: unknown): AllocateInput | null {
       id: r.id, firmId: r.firmId, trialHours: r.trialHours, setupHours: r.setupHours,
       batch: { family: b.family, calibre: b.calibre, instrumentation: b.instrumentation, safetyTemplate: b.safetyTemplate },
       factors: { milestoneAccepted: f.milestoneAccepted, funded: f.funded, firstTime: f.firstTime, retest: f.retest, waitingSince: f.waitingSince },
-      createdAt: r.createdAt
+      createdAt: new Date(r.createdAt).toISOString() // one format, so the tie-break compares times and not spellings
     });
   }
 

@@ -4,7 +4,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { RequireCap, useSessionView } from "@/components/Guard";
 import Shell from "@/components/Shell";
-import { Alert, Banner, Button, Head, Input, Panel, RadioGroup, StatusLine, Tag, useFocusFirstInvalid } from "@/components/ui";
+import { Alert, Banner, Button, Disclosure, Head, Input, Panel, RadioGroup, StatusLine, Tag, useFocusFirstInvalid } from "@/components/ui";
 import { formatDate } from "@/lib/client/format";
 import { dispatch, useApp } from "@/lib/client/store";
 import { hashPasscode, passcodeProblem } from "@/lib/core/passcode";
@@ -14,6 +14,38 @@ import { platformPeople } from "@/lib/domain/views/admin";
 type Role = "platform_admin" | "mod_oversight";
 interface Errors { name?: string; email?: string; passcode?: string }
 interface Handover { name: string; email: string }
+
+/** Sets a new initial passcode for another platform person who forgot theirs; they choose their own at next sign-in. */
+function ResetPasscode({ accountId, name, onDone }: { accountId: string; name: string; onDone: (message: string) => void }) {
+  const [passcode, setPasscode] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    const problem = passcodeProblem(passcode);
+    if (problem) { setError(problem); return; }
+    setBusy(true); setError("");
+    try {
+      await dispatch("resetPasscode", { accountId, passcode: await hashPasscode(passcode) });
+      setPasscode("");
+      onDone(`Passcode reset for ${name}. Give them the new initial passcode in person. They will choose their own the next time they sign in. It is not shown again.`);
+    } catch (err) {
+      setError((err as Error).message || "Something went wrong. Nothing was saved.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Disclosure summary="Reset passcode">
+      <form className="stack" onSubmit={submit} noValidate>
+        <Input label={`New initial passcode for ${name}`} required type="password" value={passcode} autoComplete="new-password"
+          onChange={(e) => setPasscode(e.target.value)} error={error || undefined} hint="At least 8 characters." />
+        <div className="row"><Button type="submit" busy={busy} busyLabel="Saving…">Reset passcode</Button></div>
+      </form>
+    </Disclosure>
+  );
+}
 
 function People() {
   const db = useApp((s) => s.db)!;
@@ -30,6 +62,7 @@ function People() {
   const [alert, setAlert] = useState("");
   const [busy, setBusy] = useState(false);
   const [handover, setHandover] = useState<Handover | null>(null);
+  const [reset, setReset] = useState("");
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -63,7 +96,7 @@ function People() {
         <div className="tw">
           <table>
             <caption className="visually-hidden">Platform people</caption>
-            <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Added</th></tr></thead>
+            <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Added</th><th scope="col">Passcode</th></tr></thead>
             <tbody>
               {people.map((p) => (
                 <tr key={p.accountId}>
@@ -74,12 +107,19 @@ function People() {
                     {formatDate(p.createdAt)}{p.createdByName ? ` by ${p.createdByName}` : ""}
                     {p.mustChangePasscode ? <> <Tag tone="a">Must choose a passcode</Tag></> : null}
                   </td>
+                  <td>
+                    {p.accountId === view?.accountId
+                      ? <span className="small muted">Change yours on the Account page</span>
+                      : <ResetPasscode accountId={p.accountId} name={p.name} onDone={(m) => { setReset(m); }} />}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </Panel>
+
+      {reset ? <Banner tone="ok" title="Passcode reset." role="status">{reset}</Banner> : null}
 
       {handover ? (
         <Banner tone="ok" title="Account created." role="status">

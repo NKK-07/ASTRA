@@ -50,7 +50,8 @@ describe("appendAudit", () => {
   });
 
   it("has English text for every action code and renders placeholders", () => {
-    expect(AUDIT_ACTIONS.length).toBe(59);
+    expect(AUDIT_ACTIONS.length).toBe(60); // the 59 of plan 3.9 plus auth.passcode_reset (review NIT 12)
+    expect(AUDIT_ACTIONS).toContain("auth.passcode_reset");
     for (const a of AUDIT_ACTIONS) expect(AUDIT_TEXT[a].length).toBeGreaterThan(0);
     expect(auditText("application.approved", { app: "APP-0001" })).toBe("Approved application APP-0001");
   });

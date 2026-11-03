@@ -66,9 +66,9 @@ describe("validateRule", () => {
 });
 
 describe("batchKeyOf", () => {
-  it("joins the four fields, or is solo when batching is off", () => {
+  it("lists the four fields (unambiguously), or is solo when batching is off", () => {
     const r = req({ id: "SLR-9000" });
-    expect(batchKeyOf(r, RULE)).toBe("proof|155 mm|radar|std");
+    expect(batchKeyOf(r, RULE)).toBe(JSON.stringify(["proof", "155 mm", "radar", "std"]));
     expect(batchKeyOf(r, { ...RULE, batching: false })).toBe("solo:SLR-9000");
   });
 });
@@ -126,14 +126,16 @@ describe("allocate", () => {
     expect(tight.placements).toHaveLength(1);
   });
 
-  it("batching on fits at least as many as off, and gives each its own set-up when off", () => {
+  // Review S8: batching does NOT always fit at least as many trials as no batching (priority order inside a batch can
+  // crowd out smaller trials, about 1.7% of random cases), so no test or screen may claim a trial-count gain. What always
+  // holds is that a day's minutes are never exceeded and a batch's set-up is charged once per day; this case shows both.
+  it("shares one set-up per batch per day (six 1 h trials and one 2 h set-up fill an 8 h day), and gives each its own set-up when off", () => {
     const reqs = Array.from({ length: 6 }, (_, i) => req({ id: `R${i}`, trialHours: 1, setupHours: 2 }));
     const on = allocate(window1(8), reqs, RULE, ASOF);
     const off = allocate(window1(8), reqs, { ...RULE, batching: false }, ASOF);
     // on: 2 h set-up once + 6 x 1 h = 8 h -> all six; off: 3 h each -> two per 8 h day
     expect(on.withBatching).toBe(6);
     expect(on.withoutBatching).toBe(2);
-    expect(on.withBatching).toBeGreaterThanOrEqual(on.withoutBatching);
     expect(off.withBatching).toBe(2);
     expect(off.withoutBatching).toBe(2);
     expect(off.placements.every((p) => !p.sharedSetup)).toBe(true);
