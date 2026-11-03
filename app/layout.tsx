@@ -1,21 +1,23 @@
 import type { Metadata, Viewport } from "next";
-import { GeistSans } from "geist/font/sans";
-import { GeistMono } from "geist/font/mono";
-import "@fontsource/noto-sans-devanagari/400.css";
-import "@fontsource/noto-sans-devanagari/600.css";
+import "@fontsource/barlow-condensed/700.css";
+import "@fontsource/ibm-plex-sans/400.css";
+import "@fontsource/ibm-plex-sans/500.css";
+import "@fontsource/ibm-plex-sans/600.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/500.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "AstraTest Bharat",
-  description: "One front door to India's defence test ranges, from prototype to procurement. Unclassified demo.",
+  description: "Prototype portal for testing at Ministry of Defence ranges and labs.",
   icons: { icon: "/icon.svg" }
 };
 
-export const viewport: Viewport = { themeColor: "#0A0B0D", colorScheme: "dark" };
+export const viewport: Viewport = { themeColor: "#E8E6E1", colorScheme: "light" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang="en">
       <body>{children}</body>
     </html>
   );

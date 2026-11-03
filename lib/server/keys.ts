@@ -1,41 +1,54 @@
 import "server-only";
-import { createHash, createPrivateKey, createPublicKey, sign, verify } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey, sign, verify, type KeyObject } from "node:crypto";
 
-// The platform's Ed25519 sealing key is derived from SEAL_SECRET (set it in Vercel).
-// Without it a public demo key is used, which is fine for a demo and wrong for production.
+// The platform's Ed25519 sealing key is derived from SEAL_SECRET (set it in the host's environment).
+// A secret that is unset or shorter than 32 characters is not accepted: a public development key is used instead,
+// flagged dev: true. Anyone can derive that key, so seals made with it prove nothing, and production refuses to seal with it.
 const PKCS8_PREFIX = Buffer.from("302e020100300506032b657004220420", "hex");
 const SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
 
-function load() {
-  const secret = process.env.SEAL_SECRET || "astratest-bharat-demo-seal-v1";
+export const DEV_SECRET = "astratest-bharat-development-key";
+export const MIN_SECRET_LENGTH = 32;
+
+export interface CurrentKey { keyId: string; publicKey: string; dev: boolean; priv: KeyObject }
+
+export const keyIdOf = (rawPublicKey: Buffer) => createHash("sha256").update(rawPublicKey).digest("hex").slice(0, 12);
+
+function derive(secret: string, dev: boolean): CurrentKey {
   const seed = createHash("sha256").update(secret).digest();
   const priv = createPrivateKey({ key: Buffer.concat([PKCS8_PREFIX, seed]), format: "der", type: "pkcs8" });
   const pubRaw = createPublicKey(priv).export({ format: "der", type: "spki" }).subarray(12);
-  return { priv, pubRaw, keyId: createHash("sha256").update(pubRaw).digest("hex").slice(0, 12), demo: !process.env.SEAL_SECRET };
+  return { keyId: keyIdOf(pubRaw), publicKey: pubRaw.toString("base64"), dev, priv };
 }
 
-let cached: ReturnType<typeof load> | null = null;
-const key = () => (cached ??= load());
+// Cached by secret value, so a changed environment is never served a stale key. Tests also reset it explicitly.
+let cache: { secret: string; key: CurrentKey } | null = null;
 
-export function platformKey() {
-  const k = key();
-  return { publicKey: k.pubRaw.toString("base64"), keyId: k.keyId, demo: k.demo };
+export function currentKey(): CurrentKey {
+  const raw = process.env.SEAL_SECRET ?? "";
+  const dev = raw.length < MIN_SECRET_LENGTH;
+  const secret = dev ? DEV_SECRET : raw;
+  if (!cache || cache.secret !== secret) cache = { secret, key: derive(secret, dev) };
+  return cache.key;
 }
 
-export function signDigest(digestHex: string) {
-  const k = key();
-  return {
-    signature: sign(null, Buffer.from(digestHex, "hex"), k.priv).toString("base64"),
-    publicKey: k.pubRaw.toString("base64"),
-    keyId: k.keyId,
-    signedAt: new Date().toISOString()
-  };
+export function __resetKeysForTests(): void {
+  cache = null;
 }
 
-export function verifyDigest(digestHex: string, signatureB64: string, publicKeyB64: string) {
+/** Signs the seal payload with the current platform key. */
+export function signPayload(payload: string): { signature: string; publicKey: string; keyId: string; dev: boolean } {
+  const k = currentKey();
+  return { signature: sign(null, Buffer.from(payload, "utf8"), k.priv).toString("base64"), publicKey: k.publicKey, keyId: k.keyId, dev: k.dev };
+}
+
+/** Checks an Ed25519 signature over `payload` against a raw 32-byte public key (base64). Never throws. */
+export function verifyPayload(publicKeyB64: string, payload: string, sigB64: string): boolean {
   try {
-    const pub = createPublicKey({ key: Buffer.concat([SPKI_PREFIX, Buffer.from(publicKeyB64, "base64")]), format: "der", type: "spki" });
-    return verify(null, Buffer.from(digestHex, "hex"), pub, Buffer.from(signatureB64, "base64"));
+    const raw = Buffer.from(publicKeyB64, "base64");
+    if (raw.length !== 32) return false;
+    const pub = createPublicKey({ key: Buffer.concat([SPKI_PREFIX, raw]), format: "der", type: "spki" });
+    return verify(null, Buffer.from(payload, "utf8"), pub, Buffer.from(sigB64, "base64"));
   } catch {
     return false;
   }

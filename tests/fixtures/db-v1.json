@@ -1,0 +1,435 @@
+{
+  "schemaVersion": 1,
+  "rev": 9,
+  "data": {
+    "counters": {
+      "ACC": 3,
+      "ORG": 1,
+      "MEM": 3,
+      "AUD": 11
+    },
+    "accounts": [
+      {
+        "id": "ACC-0001",
+        "name": "Admin One",
+        "email": "admin1@example.test",
+        "passcode": {
+          "algo": "PBKDF2-SHA256",
+          "iterations": 1000,
+          "saltB64": "c6HzhrcibKhApHH6OYNKZA==",
+          "hashB64": "BfRQp0JIwdNJ8ETCiKtU+El14RazkeZoZhq2rqvfVkI="
+        },
+        "mustChangePasscode": false,
+        "createdAt": "2026-11-03T05:00:00.000Z",
+        "createdBy": null,
+        "disabled": false
+      },
+      {
+        "id": "ACC-0002",
+        "name": "Admin Two",
+        "email": "admin2@example.test",
+        "passcode": {
+          "algo": "PBKDF2-SHA256",
+          "iterations": 1000,
+          "saltB64": "ekHDJYaXGhXT2DRRZlPAbg==",
+          "hashB64": "kOglKMF5FNfgZdb2UvJWeXCxUYtNfVQ4wuvCYmOEISc="
+        },
+        "mustChangePasscode": false,
+        "createdAt": "2026-11-03T05:00:00.000Z",
+        "createdBy": "ACC-0001",
+        "disabled": false
+      },
+      {
+        "id": "ACC-0003",
+        "name": "Oversight One",
+        "email": "mod1@example.test",
+        "passcode": {
+          "algo": "PBKDF2-SHA256",
+          "iterations": 1000,
+          "saltB64": "G5rtCDtBPxvAEjSjZ9o2wA==",
+          "hashB64": "QlNnvcTHoNUVjl1XAJ6tgpfEY4xl46LT+ZnEyfkfAbE="
+        },
+        "mustChangePasscode": false,
+        "createdAt": "2026-11-03T05:00:00.000Z",
+        "createdBy": "ACC-0001",
+        "disabled": false
+      }
+    ],
+    "orgs": [
+      {
+        "id": "ORG-0001",
+        "kind": "platform",
+        "name": "Platform (MoD)",
+        "createdAt": "2026-11-03T05:00:00.000Z",
+        "createdBy": "ACC-0001",
+        "verification": {
+          "status": "verified",
+          "history": [
+            {
+              "kind": "bootstrapped",
+              "note": "Created at platform set-up",
+              "by": {
+                "accountId": "ACC-0001",
+                "name": "Admin One",
+                "orgId": "ORG-0001",
+                "orgName": "Platform (MoD)",
+                "orgKind": "platform",
+                "roles": [
+                  "platform_admin"
+                ]
+              },
+              "at": "2026-11-03T05:00:00.000Z"
+            }
+          ]
+        }
+      }
+    ],
+    "memberships": [
+      {
+        "id": "MEM-0001",
+        "accountId": "ACC-0001",
+        "orgId": "ORG-0001",
+        "createdAt": "2026-11-03T05:00:00.000Z",
+        "grants": [
+          {
+            "role": "platform_admin",
+            "status": "active",
+            "grantedBy": {
+              "accountId": "ACC-0001",
+              "name": "Admin One",
+              "orgId": "ORG-0001",
+              "orgName": "Platform (MoD)",
+              "orgKind": "platform",
+              "roles": [
+                "platform_admin"
+              ]
+            },
+            "grantedAt": "2026-11-03T05:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "MEM-0002",
+        "accountId": "ACC-0002",
+        "orgId": "ORG-0001",
+        "createdAt": "2026-11-03T05:00:00.000Z",
+        "grants": [
+          {
+            "role": "platform_admin",
+            "status": "active",
+            "grantedBy": {
+              "accountId": "ACC-0001",
+              "name": "Admin One",
+              "orgId": "ORG-0001",
+              "orgName": "Platform (MoD)",
+              "orgKind": "platform",
+              "roles": [
+                "platform_admin"
+              ]
+            },
+            "grantedAt": "2026-11-03T05:00:00.000Z"
+          }
+        ]
+      },
+      {
+        "id": "MEM-0003",
+        "accountId": "ACC-0003",
+        "orgId": "ORG-0001",
+        "createdAt": "2026-11-03T05:00:00.000Z",
+        "grants": [
+          {
+            "role": "mod_oversight",
+            "status": "active",
+            "grantedBy": {
+              "accountId": "ACC-0001",
+              "name": "Admin One",
+              "orgId": "ORG-0001",
+              "orgName": "Platform (MoD)",
+              "orgKind": "platform",
+              "roles": [
+                "platform_admin"
+              ]
+            },
+            "grantedAt": "2026-11-03T05:00:00.000Z"
+          }
+        ]
+      }
+    ],
+    "checklistLayers": [
+      {
+        "id": "platform",
+        "kind": "platform",
+        "draft": {
+          "lines": [],
+          "questions": [],
+          "overrides": []
+        },
+        "versions": [],
+        "nextLineNo": 1,
+        "nextQuestionNo": 1
+      }
+    ],
+    "facilityTests": [],
+    "priorityRules": [],
+    "firmDocuments": [],
+    "schemeLinks": [],
+    "products": [],
+    "applications": [],
+    "docRequests": [],
+    "windows": [],
+    "slotRequests": [],
+    "records": [],
+    "accessLog": [],
+    "audit": [
+      {
+        "seq": 1,
+        "at": "2026-11-03T05:00:00.000Z",
+        "actor": {
+          "accountId": "ACC-0001",
+          "name": "Admin One",
+          "orgId": "ORG-0001",
+          "orgName": "Platform (MoD)",
+          "orgKind": "platform",
+          "roles": [
+            "platform_admin"
+          ]
+        },
+        "action": "platform.bootstrapped",
+        "target": {
+          "kind": "org",
+          "id": "ORG-0001"
+        },
+        "params": {
+          "org": "Platform (MoD)"
+        },
+        "scope": {}
+      },
+      {
+        "seq": 2,
+        "at": "2026-11-03T05:00:00.000Z",
+        "actor": {
+          "accountId": "ACC-0001",
+          "name": "Admin One",
+          "orgId": "ORG-0001",
+          "orgName": "Platform (MoD)",
+          "orgKind": "platform",
+          "roles": [
+            "platform_admin"
+          ]
+        },
+        "action": "auth.signed_in",
+        "target": {
+          "kind": "account",
+          "id": "ACC-0001"
+        },
+        "params": {},
+        "scope": {}
+      },
+      {
+        "seq": 3,
+        "at": "2026-11-03T05:00:00.000Z",
+        "actor": {
+          "accountId": "ACC-0001",
+          "name": "Admin One",
+          "orgId": "ORG-0001",
+          "orgName": "Platform (MoD)",
+          "orgKind": "platform",
+          "roles": [
+            "platform_admin"
+          ]
+        },
+        "action": "account.created",
+        "target": {
+          "kind": "account",
+          "id": "ACC-0002"
+        },
+        "params": {
+          "account": "Admin Two"
+        },
+        "scope": {}
+      },
+      {
+        "seq": 4,
+        "at": "2026-11-03T05:00:00.000Z",
+        "actor": {
+          "accountId": "ACC-0001",
+          "name": "Admin One",
+          "orgId": "ORG-0001",
+          "orgName": "Platform (MoD)",
+          "orgKind": "platform",
+          "roles": [
+            "platform_admin"
+          ]
+        },
+        "action": "member.added",
+        "target": {
+          "kind": "membership",
+          "id": "MEM-0002"
+        },
+        "params": {
+          "account": "Admin Two",
+          "org": "Platform (MoD)",
+          "role": "platform_admin"
+        },
+        "scope": {}
+      },
+      {
+        "seq": 5,
+        "at": "2026-11-03T05:00:00.000Z",
+        "actor": {
+          "accountId": "ACC-0001",
+          "name": "Admin One",
+          "orgId": "ORG-0001",
+          "orgName": "Platform (MoD)",
+          "orgKind": "platform",
+          "roles": [
+            "platform_admin"
+          ]
+        },
+        "action": "account.created",
+        "target": {
+          "kind": "account",
+          "id": "ACC-0003"
+        },
+        "params": {
+          "account": "Oversight One"
+        },
+        "scope": {}
+      },
+      {
+        "seq": 6,
+        "at": "2026-11-03T05:00:00.000Z",
+        "actor": {
+          "accountId": "ACC-0001",
+          "name": "Admin One",
+          "orgId": "ORG-0001",
+          "orgName": "Platform (MoD)",
+          "orgKind": "platform",
+          "roles": [
+            "platform_admin"
+          ]
+        },
+        "action": "member.added",
+        "target": {
+          "kind": "membership",
+          "id": "MEM-0003"
+        },
+        "params": {
+          "account": "Oversight One",
+          "org": "Platform (MoD)",
+          "role": "mod_oversight"
+        },
+        "scope": {}
+      },
+      {
+        "seq": 7,
+        "at": "2026-11-03T05:00:00.000Z",
+        "actor": {
+          "accountId": "ACC-0002",
+          "name": "Admin Two",
+          "orgId": "ORG-0001",
+          "orgName": "Platform (MoD)",
+          "orgKind": "platform",
+          "roles": [
+            "platform_admin"
+          ]
+        },
+        "action": "auth.signed_in",
+        "target": {
+          "kind": "account",
+          "id": "ACC-0002"
+        },
+        "params": {},
+        "scope": {}
+      },
+      {
+        "seq": 8,
+        "at": "2026-11-03T05:00:00.000Z",
+        "actor": {
+          "accountId": "ACC-0002",
+          "name": "Admin Two",
+          "orgId": "ORG-0001",
+          "orgName": "Platform (MoD)",
+          "orgKind": "platform",
+          "roles": [
+            "platform_admin"
+          ]
+        },
+        "action": "auth.passcode_changed",
+        "target": {
+          "kind": "account",
+          "id": "ACC-0002"
+        },
+        "params": {},
+        "scope": {}
+      },
+      {
+        "seq": 9,
+        "at": "2026-11-03T05:00:00.000Z",
+        "actor": {
+          "accountId": "ACC-0003",
+          "name": "Oversight One",
+          "orgId": "ORG-0001",
+          "orgName": "Platform (MoD)",
+          "orgKind": "platform",
+          "roles": [
+            "mod_oversight"
+          ]
+        },
+        "action": "auth.signed_in",
+        "target": {
+          "kind": "account",
+          "id": "ACC-0003"
+        },
+        "params": {},
+        "scope": {}
+      },
+      {
+        "seq": 10,
+        "at": "2026-11-03T05:00:00.000Z",
+        "actor": {
+          "accountId": "ACC-0003",
+          "name": "Oversight One",
+          "orgId": "ORG-0001",
+          "orgName": "Platform (MoD)",
+          "orgKind": "platform",
+          "roles": [
+            "mod_oversight"
+          ]
+        },
+        "action": "auth.passcode_changed",
+        "target": {
+          "kind": "account",
+          "id": "ACC-0003"
+        },
+        "params": {},
+        "scope": {}
+      },
+      {
+        "seq": 11,
+        "at": "2026-11-03T05:00:00.000Z",
+        "actor": {
+          "accountId": "ACC-0001",
+          "name": "Admin One",
+          "orgId": "ORG-0001",
+          "orgName": "Platform (MoD)",
+          "orgKind": "platform",
+          "roles": [
+            "platform_admin"
+          ]
+        },
+        "action": "auth.signed_out",
+        "target": {
+          "kind": "account",
+          "id": "ACC-0001"
+        },
+        "params": {},
+        "scope": {}
+      }
+    ],
+    "meta": {
+      "createdAt": "2026-11-03T04:17:56.570Z",
+      "instanceId": "c55963a8-25a4-409f-8077-3e7e37022796"
+    }
+  }
+}

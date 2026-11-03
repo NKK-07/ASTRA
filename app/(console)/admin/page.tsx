@@ -1,52 +1,184 @@
 "use client";
-import { useEffect, useState } from "react";
+// Platform admin overview (docs/plan.md 6.1 row "/admin", M1-15): next steps, a status strip, and the backup actions.
+import { useEffect, useMemo, useState } from "react";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import FileButton from "@/components/FileButton";
+import { RequireCap } from "@/components/Guard";
+import NextSteps, { type NextStep } from "@/components/NextSteps";
 import Shell from "@/components/Shell";
-import { Head, Panel, Strip, Tag } from "@/components/ui";
-import { useStore } from "@/lib/store";
-import { useT } from "@/lib/i18n";
-import { PEOPLE } from "@/lib/data/catalog";
-import { ROLES, ROLE_LABEL } from "@/lib/nav";
-import { facilities } from "@/lib/select";
-import { kindName } from "@/components/reasons";
-import { RULES_VERSION } from "@/lib/core/scheduler";
-import { SOP_RULES_VERSION } from "@/lib/core/eligibility";
+import { Alert, Banner, Button, Head, Panel, Strip, StatusLine } from "@/components/ui";
+import {
+  BACKUP_SHARING_WARNING, IMPORT_CONFIRM_MESSAGE, LARGE_BACKUP_MESSAGE, backupFileName, createBackup, estimateBackup, restoreBackup
+} from "@/lib/client/backup";
+import { getDiagnostics } from "@/lib/client/diagnostics";
+import { downloadBlob } from "@/lib/client/files";
+import { formatDate, formatDateTime, formatSize } from "@/lib/client/format";
+import { dispatch, useApp } from "@/lib/client/store";
+import { SCHEMA_VERSION } from "@/lib/domain/migrations";
+import { adminOverview, sealKeyNotice, type SealKeyNotice } from "@/lib/domain/views/admin";
 
-export default function Admin() {
-  const s = useStore();
-  const t = useT();
-  const facs = facilities(s);
-  const [key, setKey] = useState<{ keyId: string; demoKey: boolean } | null>(null);
-  const [confirm, setConfirm] = useState(false);
-  useEffect(() => { fetch("/api/v1/key").then((r) => r.json()).then(setKey).catch(() => setKey(null)); }, []);
+const LOW_STORAGE_RATIO = 0.8;
+const COLLECTIONS = [
+  "accounts", "orgs", "memberships", "checklistLayers", "facilityTests", "priorityRules", "firmDocuments", "schemeLinks", "products",
+  "applications", "docRequests", "windows", "slotRequests", "records", "accessLog", "audit"
+] as const;
+
+interface StorageInfo { usage: number; quota: number }
+
+function useStorageEstimate(refreshKey: unknown): StorageInfo | null {
+  const [info, setInfo] = useState<StorageInfo | null>(null);
+  useEffect(() => {
+    let live = true;
+    const est = typeof navigator !== "undefined" ? navigator.storage?.estimate?.bind(navigator.storage) : undefined;
+    if (!est) return;
+    est().then((e) => { if (live && typeof e.usage === "number" && typeof e.quota === "number") setInfo({ usage: e.usage, quota: e.quota }); }, () => {});
+    return () => { live = false; };
+  }, [refreshKey]);
+  return info;
+}
+
+function useSealKey(): SealKeyNotice | null {
+  const [notice, setNotice] = useState<SealKeyNotice | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/v1/key", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => { if (live) setNotice(sealKeyNotice(j)); }, () => { if (live) setNotice(sealKeyNotice(null)); });
+    return () => { live = false; };
+  }, []);
+  return notice;
+}
+
+function AdminOverview() {
+  const db = useApp((s) => s.db)!;
+  const rev = useApp((s) => s.rev);
+  const overview = useMemo(() => adminOverview(db), [db]);
+  const storage = useStorageEstimate(rev);
+  const seal = useSealKey();
+
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const estimate = useMemo(() => (exportOpen ? estimateBackup(db) : null), [exportOpen, db]);
+  const lowStorage = storage && storage.quota > 0 && storage.usage / storage.quota > LOW_STORAGE_RATIO;
+
+  const done = (key: string) => overview.steps.find((s) => s.key === key)?.doneOn ?? null;
+  const steps: NextStep[] = [
+    { key: "second_admin", title: "Add a second admin", description: "A second platform admin can verify firms and facilities when you are away.", doneOn: done("second_admin"), action: { label: "Add an admin", href: "/admin/people" } },
+    { key: "oversight", title: "Add a MoD oversight account", description: "Oversight sees demand, window queues and the audit log, and cannot approve anything.", doneOn: done("oversight"), action: { label: "Add an oversight account", href: "/admin/people" } },
+    { key: "platform_lines", optional: true, title: "Publish platform checklist lines (optional)", description: "Only add a line if every applicant at every facility must provide it.", doneOn: done("platform_lines"), action: { label: "Open platform checklist", href: "/admin/checklist" } },
+    { key: "backup", title: "Export a backup", description: "Browsers can delete site data. A backup file is the only copy outside this browser.", doneOn: done("backup"), action: { label: "Go to backups", href: "#backup" } }
+  ];
+
+  async function runExport() {
+    const { db: current, rev: currentRev } = useApp.getState();
+    if (!current) return;
+    setExporting(true); setError(""); setMessage("");
+    try {
+      const now = new Date().toISOString();
+      const r = await createBackup({ db: current, rev: currentRev }, { now });
+      downloadBlob(r.blob, backupFileName(now));
+      await dispatch("backupExported", { files: r.files, bytes: r.bytes });
+      setMessage(`Backup downloaded: ${r.files} ${r.files === 1 ? "file" : "files"}, ${formatSize(r.bytes)}.${r.missing.length ? ` ${r.missing.length} listed ${r.missing.length === 1 ? "file was" : "files were"} not in this browser and ${r.missing.length === 1 ? "is" : "are"} not in the backup: ${r.missing.join(", ")}.` : ""}`);
+      setExportOpen(false);
+    } catch (e) {
+      setError((e as Error).message || "The backup could not be made. Nothing was changed.");
+      setExportOpen(false);
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function runImport() {
+    const file = importFile;
+    if (!file) return;
+    setImporting(true); setError(""); setMessage("");
+    try {
+      const r = await restoreBackup(file);
+      setMessage(`Restored ${r.files} ${r.files === 1 ? "file" : "files"} and all accounts from the backup.`);
+    } catch (e) {
+      setError((e as Error).message || "The backup could not be restored. Nothing was changed.");
+    } finally {
+      setImporting(false);
+      setImportFile(null);
+    }
+  }
+
+  async function exportDiagnostics() {
+    setError(""); setMessage("");
+    const { db: current, rev: currentRev } = useApp.getState();
+    if (!current) return;
+    const counts: Record<string, number> = {};
+    for (const c of COLLECTIONS) counts[c] = current[c].length;
+    let est: { usage?: number; quota?: number } | null = null;
+    try { est = (await navigator.storage?.estimate?.()) ?? null; } catch { est = null; }
+    const report = {
+      generatedAt: new Date().toISOString(),
+      schemaVersion: SCHEMA_VERSION,
+      rev: currentRev,
+      collectionCounts: counts,
+      storage: est ? { usage: est.usage ?? null, quota: est.quota ?? null } : null,
+      userAgent: navigator.userAgent,
+      lastErrors: getDiagnostics()
+    };
+    downloadBlob(new Blob([JSON.stringify(report, null, 2)], { type: "application/octet-stream" }), "astratest-diagnostics.json");
+    setMessage("Diagnostics downloaded. They contain counts and error codes only, no names or files.");
+  }
+
   return (
-    <Shell crumbs={["Platform", "Facilities and rules"]}>
-      <Head eyebrow={t("AstraTest Bharat operations")} title={t("Facilities and rules")} right={confirm ? <span className="row"><span className="small muted">{t("Erase all demo changes?")}</span><button className="btn" onClick={() => setConfirm(false)}>{t("Cancel")}</button><button className="btn p" onClick={() => { s.reset(); setConfirm(false); }}>{t("Yes, reset")}</button></span> : <button className="btn" onClick={() => setConfirm(true)}>{t("Reset demo data")}</button>} />
-      <Strip items={[
-        { l: t("Facilities"), v: facs.length, s: t("{n} verified", { n: facs.filter((f) => f.verified).length }) },
-        { l: t("Roles"), v: ROLES.length, s: t("One console each") },
-        { l: t("Sealing key"), v: <span className="mono" style={{ fontSize: 18 }}>{key?.keyId ?? "…"}</span>, s: key?.demoKey ? t("Public demo key: set SEAL_SECRET") : t("Private key from SEAL_SECRET"), c: key?.demoKey ? "a" : "i" },
-        { l: t("Audit events"), v: s.audit.length, s: t("Kept in this demo") }
+    <>
+      <Head eyebrow="Platform admin" title="Overview" />
+      {lowStorage ? <Banner tone="warn" title="Low storage." role="status">This browser is running low on storage for the prototype. Export a backup now.</Banner> : null}
+      <NextSteps steps={steps} title="Next steps" />
+      <Strip label="Platform status" items={[
+        { label: "Waiting for verification", value: overview.pendingVerifications, sub: overview.pendingVerifications ? "Firms and facilities" : "Nothing waiting", tone: overview.pendingVerifications ? "a" : undefined },
+        { label: "Appointments waiting", value: overview.appointmentsWaiting, sub: overview.appointmentsWaiting ? "Range authority" : "Nothing waiting", tone: overview.appointmentsWaiting ? "a" : undefined },
+        { label: "Sealing key", value: seal ? seal.title : "Checking…", sub: seal?.text, tone: seal?.tone === "warn" ? "a" : undefined },
+        { label: "Last backup", value: overview.lastBackupAt ? formatDate(overview.lastBackupAt) : "Never backed up", sub: overview.lastBackupAt ? formatDateTime(overview.lastBackupAt) : "Export one below", tone: overview.lastBackupAt ? undefined : "a" }
       ]} />
-      <Panel title={t("Facilities")} meta={t("VERIFY AGAINST THE SOP ANNEXURES")}>
-        <div className="tw"><table className="dense"><thead><tr><th>{t("Facility")}</th><th>{t("Owner")}</th><th>{t("Kind")}</th><th>{t("Status")}</th><th className="r"></th></tr></thead><tbody>
-          {facs.map((f) => <tr key={f.id}><td>{t(f.name)}<div className="m">{t(f.city)}, {t(f.state)}</div></td><td className="mono">{t(f.owner)}</td><td>{kindName(t, f.kind)}</td><td><Tag tone={f.verified ? "i" : "a"}>{f.verified ? t("Verified") : t("Unverified")}</Tag></td><td className="r"><button className="btn g" onClick={() => s.toggleFacilityVerified(f.id)}>{f.verified ? t("Mark unverified") : t("Mark verified")}</button></td></tr>)}
-        </tbody></table></div>
+      <p className="small muted">
+        {storage ? `Storage used by this prototype in this browser: ${formatSize(storage.usage)} of about ${formatSize(storage.quota)}.` : "Storage use is not available in this browser."}
+      </p>
+
+      <Panel title="Backups and diagnostics">
+        <div className="pb stack" id="backup">
+          <p>A backup is one file with every account, every record and every uploaded file. Import replaces everything in this browser.</p>
+          <Alert>{error}</Alert>
+          <div className="row">
+            <Button variant="primary" onClick={() => { setError(""); setMessage(""); setExportOpen(true); }} busy={exporting} busyLabel="Exporting…">Export backup</Button>
+            <Button onClick={exportDiagnostics}>Export diagnostics</Button>
+          </div>
+          <FileButton label="Import backup" accept=".json,application/json" hint="Choose a backup file (.json). You are asked to confirm before anything is replaced." busy={importing} busyLabel="Restoring…"
+            onFiles={(files) => { setError(""); setMessage(""); setImportFile(files[0] ?? null); }} />
+          <StatusLine>{exporting ? "Exporting…" : importing ? "Restoring…" : message}</StatusLine>
+        </div>
       </Panel>
-      <div className="grid g2">
-        <Panel title={t("Users and roles")}>
-          {ROLES.map((r) => <div className="li" key={r}><span className="x"><b>{t(PEOPLE[r].name)}</b><span>{t(PEOPLE[r].org)}</span></span><Tag>{t(ROLE_LABEL[r])}</Tag></div>)}
-        </Panel>
-        <Panel title={t("Rules in force")}>
-          <div className="pb"><dl className="kv">
-            <dt>{t("Eligibility")}</dt><dd>{t(SOP_RULES_VERSION)}</dd>
-            <dt>{t("Scheduler")}</dt><dd>{t(RULES_VERSION)}</dd>
-            <dt>{t("Priority")}</dt><dd>{t("milestone 40 + waiting up to 30 + funded scheme 20 + first time 10")}</dd>
-            <dt>{t("Batching")}</dt><dd>{t("Same test family, calibre, instrumentation and safety template")}</dd>
-            <dt>{t("Sealing")}</dt><dd>{t("SHA-256 per file, canonical record digest, Ed25519 signature")}</dd>
-            <dt>{t("Data")}</dt><dd>{t("Unclassified only. Production: NIC Cloud or a MeitY-empanelled Indian cloud, CERT-In rules.")}</dd>
-          </dl></div>
-        </Panel>
-      </div>
+
+      <ConfirmDialog open={exportOpen && !exporting} title="Export a backup?" confirmLabel="Export backup" busyLabel="Exporting…" busy={exporting}
+        onConfirm={runExport} onCancel={() => setExportOpen(false)}>
+        <p>{BACKUP_SHARING_WARNING}</p>
+        {estimate ? <p className="small muted">About {formatSize(estimate.projectedBytes)} ({estimate.files} {estimate.files === 1 ? "file" : "files"}).</p> : null}
+        {estimate?.large ? <p className="small hazard">{LARGE_BACKUP_MESSAGE(estimate.megabytes)}</p> : null}
+      </ConfirmDialog>
+      <ConfirmDialog open={!!importFile && !importing} title="Import this backup?" confirmLabel="Import backup" busyLabel="Restoring…" busy={importing} danger
+        onConfirm={runImport} onCancel={() => setImportFile(null)}>
+        <p>{IMPORT_CONFIRM_MESSAGE}</p>
+        {importFile ? <p className="small muted">File: {importFile.name}</p> : null}
+      </ConfirmDialog>
+    </>
+  );
+}
+
+export default function AdminPage() {
+  return (
+    <Shell title="Overview">
+      <RequireCap cap="platform.backup">
+        <AdminOverview />
+      </RequireCap>
     </Shell>
   );
 }

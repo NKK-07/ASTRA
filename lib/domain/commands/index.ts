@@ -1,0 +1,28 @@
+// The command registry. Later tasks add one entry per command; pages call them by name through dispatch().
+// That is the seam for a server later: POST /api/v1/command { name, input } would run the same COMMANDS[name].
+import { bootstrapPlatform, changePasscode, recordSignIn, recordSignOut } from "./auth";
+import { logFileAccess } from "./access";
+import { discardChecklistDraft, editChecklistDraft, importChecklistDraft, publishChecklist } from "./checklist";
+import { addFirmDocument, archiveFirmDocument, saveProduct, saveSchemeLink, updateFirmProfile } from "./firm";
+import { deactivateTest, saveBatchingLists, saveTest, updateFacilityProfile } from "./facility";
+import { addPlatformMember, backupExported, confirmRoleGrant, decideVerification } from "./platform";
+import { registerFacility, registerFirm, resubmitRegistration } from "./registration";
+import { addCustomRole, addFacilityMember, grantRole, revokeRole } from "./staff";
+import type { CommandMap, InputIn, ResultIn } from "./types";
+
+export const COMMANDS = {
+  bootstrapPlatform, recordSignIn, recordSignOut, changePasscode,
+  addPlatformMember, backupExported, decideVerification, confirmRoleGrant,
+  registerFirm, registerFacility, resubmitRegistration,
+  logFileAccess,
+  addFacilityMember, grantRole, revokeRole, addCustomRole,
+  updateFacilityProfile, saveBatchingLists, saveTest, deactivateTest,
+  editChecklistDraft, publishChecklist, discardChecklistDraft, importChecklistDraft,
+  updateFirmProfile, addFirmDocument, archiveFirmDocument, saveSchemeLink, saveProduct
+} as const satisfies CommandMap;
+
+export type CommandName = keyof typeof COMMANDS;
+export type InputOf<N extends CommandName> = InputIn<typeof COMMANDS, N>;
+export type ResultOf<N extends CommandName> = ResultIn<typeof COMMANDS, N>;
+
+export type { Command, Ctx, CommandMap, AnyCommand } from "./types";
