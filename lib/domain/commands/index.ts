@@ -12,6 +12,7 @@ import { approveApplication, createDraft, decideWaiver, deleteDraft, openStage, 
 import { raiseRequest, reopenRequest, respondToRequest, waiveRequest, withdrawRequest } from "./requests";
 import { saveRuleVersion } from "./rule";
 import { closeWindow, createWindow, openWindow } from "./windows";
+import { addRecordFiles, createRecord, enterResult, recordVerification, sealRecord, signRecord } from "./records";
 import type { CommandMap, InputIn, ResultIn } from "./types";
 
 export const COMMANDS = {
@@ -26,7 +27,8 @@ export const COMMANDS = {
   createDraft, updateDraft, deleteDraft, respondToLine, requestWaiver, submitApplication,
   decideWaiver, openStage, approveApplication, rejectApplication,
   raiseRequest, respondToRequest, reopenRequest, waiveRequest, withdrawRequest,
-  saveRuleVersion, createWindow, openWindow, closeWindow
+  saveRuleVersion, createWindow, openWindow, closeWindow,
+  createRecord, addRecordFiles, enterResult, signRecord, sealRecord, recordVerification
 } as const satisfies CommandMap;
 
 export type CommandName = keyof typeof COMMANDS;
