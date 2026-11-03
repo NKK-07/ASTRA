@@ -1,7 +1,6 @@
 "use client";
 // Walk-through guide (docs/plan.md 6.1, CEO-2). Twelve stages read from the data in this browser: Done, Next or Not yet,
-// who acts next (by role and registered name) and a link. Stages 1 to 6 are computed; 7 to 12 show "Not yet" until later
-// tasks compute them (lib/domain/views/guide.ts, LATER_STAGES). It creates no data and is readable signed out.
+// who acts next (by role and registered name) and a link. It creates no data and is readable signed out.
 import Link from "next/link";
 import { Head, LoadingScreen, Panel, Tag, usePageTitle } from "@/components/ui";
 import { useApp } from "@/lib/client/store";
@@ -30,7 +29,7 @@ export default function GuidePage() {
                 <b>{s.title}</b>
                 <span>{s.state === "done" ? "Done by: " : "Who acts: "}{s.actor}</span>
                 {s.detail ? <span className="small muted">{s.detail}</span> : null}
-                {s.link && s.state !== "not_yet" ? <Link href={s.link.href} className="small">{s.link.label}</Link> : null}
+                {s.link ? <Link href={s.link.href} className="small">{s.link.label}</Link> : null}
               </div>
               {TAG[s.state]}
             </li>

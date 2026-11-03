@@ -7,6 +7,7 @@ import { can } from "../permissions";
 import type { ActorRef } from "../stamp";
 import type { ApplicationStatus, Db, FileRef, FirmDocType, FirmOrg, Id, ISODate, ISODateTime } from "../types";
 import type { WaitingItem } from "./facility";
+import { missingSignoffs } from "./records";
 
 /** The firm the viewer is acting for, when their role may manage it; otherwise null. */
 export function viewerFirm(db: Db, viewer: ActorRef | null | undefined): FirmOrg | null {
@@ -136,6 +137,7 @@ export function firmOverview(db: Db, viewer: ActorRef | null | undefined, today:
   if (!firm) return null;
   const apps = db.applications.filter((a) => a.firmId === firm.id);
   const open = db.docRequests.filter((r) => r.firmId === firm.id && r.status === "open").length;
+  const toSign = db.records.filter((r) => r.firmId === firm.id && !r.seal && r.result && missingSignoffs(r).includes("firm_representative")).length;
   const byStatus = (["draft", "submitted", "under_review", "approved", "rejected", "completed", "withdrawn"] as ApplicationStatus[])
     .map((status) => ({ status, count: apps.filter((a) => a.status === status).length })).filter((x) => x.count > 0);
   return {
@@ -146,7 +148,10 @@ export function firmOverview(db: Db, viewer: ActorRef | null | undefined, today:
       { key: "facility", doneOn: earliest(apps.map((a) => a.createdAt)) }
     ],
     attention: documentsNeedingAttention(documentRows(db, viewer, today)),
-    waiting: open > 0 ? [{ key: "open-requests", label: "Requests from facilities to answer", count: open, href: "/applications" }] : [],
+    waiting: [
+      ...(open > 0 ? [{ key: "open-requests", label: "Requests from facilities to answer", count: open, href: "/applications" }] : []),
+      ...(toSign > 0 ? [{ key: "records-to-sign", label: "Trial records waiting for your signature", count: toSign, href: "/records" }] : [])
+    ],
     applications: { total: apps.length, byStatus }
   };
 }

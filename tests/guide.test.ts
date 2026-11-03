@@ -88,7 +88,7 @@ describe("guideStages", () => {
     expect(states(db()).slice(0, 6)).toEqual(Array(6).fill("done"));
   });
 
-  it("stages 7 to 12 are never computed yet: they stay 'Not yet' even when 1 to 6 are done, with a role hint and no next marker", async () => {
+  it("with stages 1 to 6 done and no application, stage 7 is next and names the firm admin; 8 to 12 are not yet", async () => {
     const h = newHarness(COMMANDS);
     const admin = await bootstrapAdmin(h);
     await h.dispatch("addPlatformMember", { name: "Oversight One", email: "mod1@example.test", role: "mod_oversight", passcode: await quickHash("initial-obs-pass") });
@@ -107,8 +107,9 @@ describe("guideStages", () => {
 
     const stages = guideStages(h.state()!.db);
     expect(stages.slice(0, 6).map((s) => s.state)).toEqual(Array(6).fill("done"));
-    expect(stages.slice(6).map((s) => s.state)).toEqual(Array(6).fill("not_yet"));
-    expect(stages.slice(6).every((s) => s.actor.length > 0)).toBe(true);
+    expect(stages.slice(6).map((s) => s.state)).toEqual(["next", ...Array(5).fill("not_yet")]);
+    expect(stages[6]).toMatchObject({ actor: "Firm admin Firm Admin A of Alpha Defence Pvt Ltd", link: { href: "/facilities" } });
+    expect(stages.slice(6).every((s) => s.actor.length > 0 && s.link)).toBe(true);
   });
 
   it("is read-only: it does not change the database it reads", async () => {
