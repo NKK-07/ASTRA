@@ -1,4 +1,4 @@
-// What the allocation screens show (docs/plan.md 3.6, 6.5, M4-05, M4-07). Pure: no react, no clock, no storage.
+// What the allocation screens show (docs/plan.md 3.6, 6.5, M4-05). Pure: no react, no clock, no storage.
 // The scheduler result has no English in it; the words are made here. Review S8: batching can place fewer trials than
 // no batching in rare cases, so this file never produces a "batching gain" trial count. It reports set-up hours saved
 // (the set-ups avoided by sharing) and the trials fitted.
@@ -145,6 +145,8 @@ export interface ScheduleRow {
   /** Set when the request has been bumped since this run. */
   bumped: boolean;
   recordId?: Id;
+  /** Staff only: what createRecord needs to open the record from this placement. */
+  open?: { applicationId: Id; testId: Id };
 }
 export interface DayView {
   day: ISODate;
@@ -252,11 +254,13 @@ function runView(
       const notes: string[] = [];
       if (p.sharedSetup && p.batchLetter) notes.push(`Shares set-up with batch ${p.batchLetter}`);
       if (bumpedNow.has(p.requestId)) notes.push("Bumped since this run");
+      const sr = db.slotRequests.find((r) => r.id === p.requestId);
       const record = viewer === "staff" ? db.records.find((r) => r.slotRequestId === p.requestId) : undefined;
       rows.push({
         requestId: p.requestId, order: rows.length + 1, item: l.text, own: l.own, batch: p.batchLetter ?? "-",
         setupHours: h.setupHours, trialHours: h.trialHours, priority: priorityText(p.priority), total: p.priority.total, notes,
-        bumped: bumpedNow.has(p.requestId), recordId: record?.id
+        bumped: bumpedNow.has(p.requestId), recordId: record?.id,
+        ...(viewer === "staff" && !record && sr ? { open: { applicationId: sr.applicationId, testId: sr.testId } } : {})
       });
     });
     return { day, dayNo: i + 1, rows, usedHours: hoursOf(used), dayHours: win.dayHours, usedText: hoursUsedText(hoursOf(used), win.dayHours) };
@@ -346,45 +350,4 @@ const first = (a: unknown, b: unknown, path: string): string | null => {
 export function compareResults(stored: AllocationResult, recomputed: AllocationResult, ruleVersionNo: number): RecheckOutcome {
   const diff = first(stored, recomputed, "result");
   return diff ? { matches: false, message: `Does not match: ${diff}.` } : { matches: true, message: `Matches the published rule v${ruleVersionNo}` };
-}
-
-// ---------- rule preview (M4-07) ----------
-
-export interface PreviewRow {
-  requestId: Id;
-  item: string;
-  pointsNow: number;
-  pointsEdited: number;
-  /** Position under the edited weights. */
-  position: number;
-  change: PositionChange;
-}
-export interface PreviewWindow { windowId: Id; quarter: string; status: ReservedWindow["status"]; days: ISODate[]; rows: PreviewRow[] }
-
-/**
- * For the facility's open and closed windows: the queue under the rule in force against the queue under the edited
- * rule. `inputsFor` supplies the allocation inputs of a window (allocInputs); it is a parameter so this stays pure.
- */
-export function rulePreview(
-  db: Db, facilityId: Id, current: RuleInput, edited: RuleInput, inputsFor: (win: ReservedWindow) => AllocRequestInput[]
-): PreviewWindow[] {
-  const out: PreviewWindow[] = [];
-  const wins = db.windows.filter((w) => w.facilityId === facilityId && (w.status === "open" || w.status === "closed"))
-    .sort((a, b) => (a.days[0] ?? "").localeCompare(b.days[0] ?? "") || a.id.localeCompare(b.id));
-  for (const win of wins) {
-    const inputs = inputsFor(win);
-    const label = labeller(db, win, "staff", facilityId);
-    const before = queueOrder(inputs, current, win.closesOn);
-    const after = queueOrder(inputs, edited, win.closesOn);
-    const rows: PreviewRow[] = after.map((id, i) => {
-      const r = inputs.find((x) => x.id === id) as AllocRequestInput;
-      return {
-        requestId: id, item: label(id, r).text,
-        pointsNow: priorityOf(r, current, win.closesOn).total, pointsEdited: priorityOf(r, edited, win.closesOn).total,
-        position: i + 1, change: positionChange(before, after, id)
-      };
-    });
-    out.push({ windowId: win.id, quarter: win.quarter, status: win.status, days: win.days, rows });
-  }
-  return out;
 }
