@@ -9,6 +9,7 @@ import type { Command } from "@/lib/domain/commands/types";
 import { actorStamp } from "@/lib/domain/stamp";
 import { DB_VALIDATOR_OPTS, validateDb } from "@/lib/domain/validateDb";
 import { windowPage, windowsList } from "@/lib/domain/views/windows";
+import { appWorld, fillAndSubmit, newDraft } from "./appWorld";
 import { addStaff, bootstrapAdmin, chooseOwnPasscode, newHarness, setupFacility, setupFirm } from "./helpers";
 
 afterEach(() => __resetLoaderForTests());
@@ -207,8 +208,33 @@ describe("who sees which windows", () => {
     expect(windowPage(db(), actor, windowId, "2026-11-03")).toBeNull();
   });
 
-  // Needs approved applications, which the application lane (M3) is building. Fill in when that merges: approve an
-  // application of firm A at this facility; open the window; firm A sees it, firm B (no approved application) and a
-  // draft window stay hidden.
-  it.todo("a firm sees only windows of facilities where it has an approved application");
+  it("a firm sees only windows of facilities where it has an approved application, and never a draft window", async () => {
+    const w = await appWorld();
+    w.as(w.owner);
+    const authority = await addStaff(w.h, "Authority One", "authority1@example.test", ["range_authority"]);
+    w.as(w.admin);
+    await w.h.dispatch("confirmRoleGrant", { membershipId: authority.membershipId, role: "range_authority", decision: "confirm" });
+    await chooseOwnPasscode(w.h, authority.accountId, w.facilityId);
+    const { windowId } = await w.h.dispatch("createWindow", NEXT_Q);
+
+    const beta = await setupFirm(w.h, w.admin, { name: "Beta Systems", email: "firmb@example.test" });
+    const betaWho = { accountId: beta.accountId, orgId: beta.firmId };
+    const rows = (who: { accountId: string; orgId: string }) => windowsList(w.db(), who).rows.map((r) => r.id);
+    const id = await newDraft(w);
+    await fillAndSubmit(w, id);
+
+    // nobody has an approved application yet, and the window is still a draft
+    expect([rows(w.firm), rows(betaWho)]).toEqual([[], []]);
+    w.as(w.op);
+    await w.h.dispatch("approveApplication", { applicationId: id });
+    expect([rows(w.firm), rows(betaWho)]).toEqual([[], []]); // approved, but the window is a draft: hidden
+
+    w.as({ accountId: authority.accountId, orgId: w.facilityId });
+    await w.h.dispatch("openWindow", { windowId });
+    expect(rows(w.firm)).toEqual([windowId]);
+    expect(rows(betaWho)).toEqual([]);
+    expect(windowPage(w.db(), betaWho, windowId, "2026-11-03")).toBeNull();
+    expect(windowPage(w.db(), w.firm, windowId, "2026-11-03")).toMatchObject({ viewer: "firm" });
+  });
+
 });

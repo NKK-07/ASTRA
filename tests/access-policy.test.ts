@@ -11,6 +11,12 @@ import {
 import type { ActorRef } from "@/lib/domain/stamp";
 import type { Db } from "@/lib/domain/types";
 import { ACCESS_LOG_EMPTY, ACCESS_LOG_INTRO, accessLogView } from "@/lib/domain/views/accessLog";
+import { applicationView } from "@/lib/domain/views/application";
+import { visibleAudit } from "@/lib/domain/views/audit";
+import { applicationInbox } from "@/lib/domain/views/inbox";
+import { staffApplicationView } from "@/lib/domain/views/staffApplication";
+import { fileInput } from "./helpers";
+import { appWorld, fillAndSubmit, newDraft } from "./appWorld";
 import { copyDb, injectApplication, injectRecord, injectRequest, line, NOW, policyWorld } from "./policyFixtures";
 
 afterEach(() => __resetLoaderForTests());
@@ -237,10 +243,67 @@ describe("accessLogView", () => {
   });
 });
 
-// These need createDraft and submitApplication (commands/application.ts, another lane). Fill them in when those exist.
-describe("through the application commands (to fill in)", () => {
-  it.todo("T-028 acceptance 4: after submit, the facility's views show productSnapshot only; the firm's second product never appears anywhere the facility can read");
-  it.todo("T-028 acceptance 1 end to end: submit, attach a drawing to an after-approval line (draft is refused before submit), operator is refused before approveApplication and allowed after");
-  it.todo("T-028 acceptance 3 end to end: Safety One opens the MSDS reply through logFileAccess; accessLogView(firm) lists Safety One, Safety officer, MSDS and the time");
-  it.todo("logFileAccess on a line file after the facility sets visibleToRoles to safety_officer: the operator is refused with 'Restricted to: Safety officer'");
+// The same rules through the real application commands: a full world (appWorld) and real drafts, submits, requests and approvals.
+describe("through the application commands", () => {
+  const tomorrow = "2026-11-10";
+
+  it("T-028 acceptance 4: after submit the facility reads the product snapshot only; the firm's second product appears nowhere it can read", async () => {
+    const w = await appWorld();
+    const id = await newDraft(w);
+    await fillAndSubmit(w, id);
+    for (const who of [w.op, w.so, w.owner]) {
+      w.as(who);
+      const app = w.db().applications.find((a) => a.id === id)!;
+      expect(app.productSnapshot).toMatchObject({ name: "Rocket motor demonstrator" });
+      const everything = JSON.stringify([
+        applicationView(w.db(), who, id), staffApplicationView(w.db(), who, id, NOW), applicationInbox(w.db(), who), visibleAudit(w.db(), who)
+      ]);
+      expect(everything).toContain("Rocket motor demonstrator");
+      expect(everything).not.toContain("Ground sensor");
+    }
+  });
+
+  it("T-028 acceptance 1: a before-trial file cannot be attached before approval; once the stage opens, only the role the line names can open it", async () => {
+    const w = await appWorld();
+    const id = await newDraft(w);
+    w.as(w.firm);
+    // a draft takes no file on a line of a stage that is not open yet
+    await expect(w.h.dispatch("respondToLine", { applicationId: id, mergedKey: "facility:F-3", addFiles: [{ file: await fileInput("msds.pdf", "msds") }] })).rejects.toMatchObject({ code: "not_allowed_in_state", message: "That line opens later." });
+    await fillAndSubmit(w, id);
+    await expect(w.h.dispatch("respondToLine", { applicationId: id, mergedKey: "facility:F-3", addFiles: [{ file: await fileInput("msds.pdf", "msds") }] })).rejects.toMatchObject({ message: "That line opens later." });
+
+    w.as(w.op);
+    await w.h.dispatch("approveApplication", { applicationId: id });
+    w.as(w.firm);
+    const msds = await fileInput("msds.pdf", "msds");
+    await w.h.dispatch("respondToLine", { applicationId: id, mergedKey: "facility:F-3", addFiles: [{ file: msds }] });
+
+    // F-3 is visible to safety officers only: the operator is refused with the reason, nothing is logged; the safety officer opens it
+    const open = (who: typeof w.op) => { w.as(who); return w.h.dispatch("logFileAccess", { context: { kind: "application_line", id, lineKey: "facility:F-3" }, sha256: msds.sha256, action: "open" }); };
+    await expect(open(w.op)).rejects.toMatchObject({ code: "forbidden", message: "Restricted to: Safety officer" });
+    expect(w.db().accessLog).toEqual([]);
+    await expect(open(w.so)).resolves.toMatchObject({ logged: true });
+    expect(w.db().accessLog).toMatchObject([{ viewer: { name: "Safety One" }, file: { name: "msds.pdf" }, context: { kind: "application_line", id } }]);
+  });
+
+  it("T-028 acceptance 3: Safety One opens the MSDS reply; the firm's access log lists Safety One, Safety officer, the file and the time", async () => {
+    const w = await appWorld();
+    const id = await newDraft(w);
+    await fillAndSubmit(w, id);
+    w.as(w.so);
+    const { requestId } = await w.h.dispatch("raiseRequest", { applicationId: id, what: "MSDS for the propellant", why: "Range safety review", dueDate: tomorrow, responseType: "file", visibleToRoles: ["safety_officer"] });
+    w.as(w.firm);
+    const msds = await fileInput("msds.pdf", "msds reply");
+    await w.h.dispatch("respondToRequest", { requestId, files: [{ file: msds }] });
+
+    w.as(w.op);
+    await expect(w.h.dispatch("logFileAccess", { context: { kind: "document_request", id: requestId }, sha256: msds.sha256, action: "open" })).rejects.toMatchObject({ message: "Restricted to: Safety officer" });
+    w.as(w.so);
+    await w.h.dispatch("logFileAccess", { context: { kind: "document_request", id: requestId }, sha256: msds.sha256, action: "open" });
+
+    const log = accessLogView(w.db(), w.firm)!;
+    expect(log.total).toBe(1);
+    expect(log.days[0].rows[0]).toMatchObject({ who: "Safety One", roles: "Safety officer", org: "Proof Range A", file: "msds.pdf", action: "Opened", applicationId: id });
+    expect(log.days[0].rows[0].time).toMatch(/^\d\d:\d\d IST$/);
+  });
 });
