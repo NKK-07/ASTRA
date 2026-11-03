@@ -4,6 +4,7 @@
 import type { Blocker, LineType, MergedLine, Requirement } from "../../core/checklist";
 import type { ConditionInput } from "../../core/condition";
 import { daysToExpiry, documentStatus, type DocStatus } from "../../core/docStatus";
+import type { RulingsInput } from "../../core/eligibility";
 import { FIRM_DOC_TYPES, SCHEMES } from "../../core/reference";
 import { can } from "../permissions";
 import type { ActorRef } from "../stamp";
@@ -68,7 +69,8 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 /** The attention line: "2 things need you now" or "Nothing needed from you. Proof Range A is reviewing." */
 export function attentionSummary(view: ApplicationView): Attention {
   const draft = view.application.status === "draft";
-  const openRequests = view.requests.open.length;
+  // "open" holds requests waiting for the firm and replies the facility has not checked yet; only the first need the firm.
+  const openRequests = view.requests.open.filter((r) => r.status === "open").length;
   const parts: string[] = [];
   let count: number;
   if (draft) {
@@ -183,10 +185,6 @@ export function attachableDocuments(
 
 // ---------- the right column and the submit bar ----------
 
-export interface RulingsInput {
-  facilityKind: FacilityOrg["facilityKind"]; facilityName: string; checklistVersion: number;
-  funded: boolean | null; testsKnown: boolean; excludedItems: string;
-}
 export interface WorkspaceExtras {
   facilityId: Id;
   /** The facility's nodal officer, for "Facility contact". */

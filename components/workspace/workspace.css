@@ -1,0 +1,38 @@
+/* The firm's application workspace (docs/plan.md 6.4 and 6.5, M3-07). Tokens only; no new colours. */
+.ws{display:grid;gap:20px;align-items:start;grid-template-columns:minmax(0,1fr);grid-template-areas:"head" "side" "body" "submit"}
+.ws-head{grid-area:head;display:flex;flex-direction:column;gap:8px;min-width:0}
+.ws-side{grid-area:side;display:flex;flex-direction:column;gap:16px;min-width:0}
+.ws-body{grid-area:body;display:flex;flex-direction:column;gap:16px;min-width:0}
+.ws-submit-wrap{grid-area:submit;position:sticky;bottom:0;z-index:15;padding-top:4px}
+/* 7:4 two columns from 1100 px; below that the right column sits above the checklist (plan 6.4) */
+@media (min-width:1100px){.ws{grid-template-columns:minmax(0,7fr) minmax(0,4fr);grid-template-areas:"head side" "body side" "submit submit"}}
+
+.ws-lines{list-style:none;padding:0;margin:0}
+.ws-line{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:6px;min-width:0}
+.ws-line:last-child{border-bottom:0}
+.ws-line-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ws-line-name{font:600 16px var(--sans);overflow-wrap:anywhere}
+.ws-line-name:focus{outline:2px solid var(--steel);outline-offset:2px}
+.ws-control{margin-top:4px;min-width:0}
+.ws-waiver{border-left:3px solid var(--line-strong);padding-left:12px}
+.ws-waiver[data-state="refused"]{border-left-color:var(--red)}
+.ws-waiver[data-state="agreed"]{border-left-color:var(--ok)}
+.ws-note{padding:10px 16px}
+.ws-contact p{overflow-wrap:anywhere}
+
+.attach-docs{border:0;padding:0;margin:0}
+.attach-doc{padding:8px 0;border-bottom:1px solid var(--line)}
+.attach-doc:last-of-type{border-bottom:0}
+.attach-note{display:block}
+
+/* sticky submit bar: stays at the bottom of the viewport, including on a phone */
+.ws-submit{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom,0px));background:var(--panel);border:1px solid var(--line-strong);border-radius:4px;box-shadow:0 -2px 8px rgba(21,23,26,.08)}
+.ws-submit-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.ws-submit-text .linklike{text-align:left;overflow-wrap:anywhere}
+@media (max-width:600px){
+  .ws-submit{flex-direction:column;align-items:stretch}
+  .ws-submit .btn{width:100%}
+  .ws-line{padding:12px}
+  .ws-line .btn{white-space:normal}
+}
+@media print{.ws-submit-wrap{display:none}}
