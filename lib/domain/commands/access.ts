@@ -11,7 +11,8 @@ export type FileAccessContext =
   | { kind: "registration_evidence"; id: Id }              // id = the firm document
   | { kind: "application_line"; id: Id; lineKey: string }  // id = the application; lineKey = the merged key of a checklist line
   | { kind: "document_request"; id: Id }                   // id = the request
-  | { kind: "trial_record"; id: Id };                      // id = the record
+  | { kind: "trial_record"; id: Id }                       // id = the record
+  | { kind: "slot_milestone"; id: Id };                    // id = the slot request whose milestone evidence is opened
 
 export interface LogFileAccessInput {
   /** What the file belongs to. */
@@ -35,7 +36,7 @@ export const logFileAccess: Command<LogFileAccessInput, LogFileAccessResult> = (
   if (!a) throw new DomainError("forbidden", "Sign in first.");
   if (input?.action !== "open" && input?.action !== "download") throw new DomainError("invalid", "Say whether the file is opened or downloaded.");
   const c = input.context as Partial<FileAccessContext> & { kind?: string };
-  const kinds = ["registration_evidence", "application_line", "document_request", "trial_record"];
+  const kinds = ["registration_evidence", "application_line", "document_request", "trial_record", "slot_milestone"];
   if (!c || !kinds.includes(c.kind ?? "") || typeof c.id !== "string") throw new DomainError("invalid", "That kind of file cannot be opened yet.");
 
   const allow = (d: OpenDecision | boolean): void => {
@@ -84,6 +85,14 @@ export const logFileAccess: Command<LogFileAccessInput, LogFileAccessResult> = (
     allow(canOpenRequestFiles(db, ctx.actor, req));
     firmId = req.firmId; file = { sha256: attached.file.sha256, name: attached.file.name };
     label = `Request ${req.id}: ${req.what}`;
+    ownFirm = a.org.kind === "firm";
+  } else if (c.kind === "slot_milestone") {
+    const slot = db.slotRequests.find((r) => r.id === c.id);
+    const app = slot ? db.applications.find((x) => x.id === slot.applicationId) : undefined;
+    const evidence = slot?.milestone.evidence;
+    if (!slot || !app || !evidence || evidence.file.sha256 !== input.sha256 || !canSeeApplication(db, ctx.actor, app)) throw new DomainError("not_found", NOT_FOUND);
+    firmId = slot.firmId; file = { sha256: evidence.file.sha256, name: evidence.file.name };
+    label = `Milestone evidence for slot request ${slot.id}`;
     ownFirm = a.org.kind === "firm";
   } else {
     const rec = db.records.find((r) => r.id === c.id);

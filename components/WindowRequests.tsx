@@ -118,7 +118,7 @@ function ClaimReview({ claim, canReview }: { claim: ClaimRow; canReview: boolean
         <b>{claim.firmName ? `${claim.firmName} · ` : ""}{claim.productName}</b> · {claim.testName} · {claim.calibre}
         <span className="small muted"> · {MILESTONE_WORDS[claim.status]}</span>
       </p>
-      <p><FileLink file={claim.evidence} /></p>
+      <p><FileLink file={claim.evidence} context={{ kind: "slot_milestone", id: claim.requestId }} /></p>
       {claim.status !== "pending" ? (
         <p className="small muted">{claim.status === "accepted" ? "Accepted" : "Rejected"}{claim.reviewedBy ? ` by ${claim.reviewedBy}` : ""}{claim.reviewNote ? `: ${claim.reviewNote}` : ""}</p>
       ) : canReview ? (
