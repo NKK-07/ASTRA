@@ -54,7 +54,7 @@ export function RequestThread({ applicationId, requestId, viewer }: RequestThrea
       {t.why ? <blockquote className="quote">{t.why}</blockquote> : null}
 
       <ol className="file-list" aria-label="Messages, oldest first">
-        {t.messages.map((m) => <li key={m.id}><Message message={m} /></li>)}
+        {t.messages.map((m) => <li key={m.id}><Message message={m} requestId={t.id} /></li>)}
       </ol>
 
       {t.restrictedReason ? <p className="small muted">{t.restrictedReason}</p> : null}
@@ -65,7 +65,7 @@ export function RequestThread({ applicationId, requestId, viewer }: RequestThrea
   );
 }
 
-function Message({ message: m }: { message: ThreadMessage }) {
+function Message({ message: m, requestId }: { message: ThreadMessage; requestId: string }) {
   const who = (
     <span className="small muted">
       {m.by.name}{m.by.org ? `, ${m.by.org}` : ""}{m.by.roles ? ` (${m.by.roles})` : ""} · {formatDateTime(m.at)}
@@ -77,7 +77,7 @@ function Message({ message: m }: { message: ThreadMessage }) {
       {m.text ? <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.text}</p> : null}
       {m.files.length > 0 ? (
         <ul className="file-list" aria-label={`Files in ${m.label.toLowerCase()} message`}>
-          {m.files.map((f) => <li key={f.sha256} className="file-row"><FileLink file={f} /></li>)}
+          {m.files.map((f) => <li key={f.sha256} className="file-row"><FileLink file={f} context={{ kind: "document_request", id: requestId }} /></li>)}
         </ul>
       ) : null}
     </>

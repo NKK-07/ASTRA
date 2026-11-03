@@ -96,7 +96,9 @@ export function requestThreadView(db: Db, viewer: ActorRef | null | undefined, a
   const raiser = isFacility && req.raisedBy.accountId === a.account.id;
   const mayManage = isFacility && can(db, viewer, "facility.raise_request") && (raiser || roles.includes("operator") || roles.includes(FACILITY_OWNER));
 
-  const messages: ThreadMessage[] = req.thread.map((m) => {
+  // The first message repeats the reason, which the header shows as a quote.
+  const shown = req.thread.filter((m) => !(m.kind === "raise" && m.text.trim() === req.why.trim()));
+  const messages: ThreadMessage[] = shown.map((m) => {
     const hide = restricted && m.kind === "response";
     return {
       id: m.id, kind: m.kind, label: KIND_LABEL[m.kind], by: actorView(db, m.by), at: m.at,
@@ -125,20 +127,25 @@ export function requestThreadView(db: Db, viewer: ActorRef | null | undefined, a
 }
 
 export interface ApplicationRequestIds {
-  /** Needs a reply from the firm: oldest due date first. */
+  /** Still in play: those waiting for the firm (oldest due date first), then those the firm has answered. */
   open: Id[];
-  /** Replied, skipped or withdrawn: newest first. */
+  /** How many of `open` wait for a reply from the firm. */
+  waiting: number;
+  /** Skipped or withdrawn, newest first. */
   closed: Id[];
 }
 
-/** The requests of an application split for the firm page; null when the viewer may not see the application. */
+/** The requests of an application split for the page (an answered request stays in the first group until it is skipped); null when the viewer may not see the application. */
 export function applicationRequests(db: Db, viewer: ActorRef | null | undefined, applicationId: Id): ApplicationRequestIds | null {
   const app = db.applications.find((a) => a.id === applicationId);
   if (!app || !canSeeApplication(db, viewer, app)) return null;
   const all = db.docRequests.filter((r) => r.applicationId === applicationId);
-  const open = all.filter((r) => r.status === "open").sort((x, y) => x.dueDate.localeCompare(y.dueDate) || x.id.localeCompare(y.id));
-  const closed = all.filter((r) => r.status !== "open").sort((x, y) => y.updatedAt.localeCompare(x.updatedAt) || y.id.localeCompare(x.id));
-  return { open: open.map((r) => r.id), closed: closed.map((r) => r.id) };
+  const byDue = (x: DocumentRequest, y: DocumentRequest) => x.dueDate.localeCompare(y.dueDate) || x.id.localeCompare(y.id);
+  const waiting = all.filter((r) => r.status === "open").sort(byDue);
+  const answered = all.filter((r) => r.status === "supplied").sort(byDue);
+  const closed = all.filter((r) => r.status === "waived" || r.status === "withdrawn")
+    .sort((x, y) => y.updatedAt.localeCompare(x.updatedAt) || y.id.localeCompare(x.id));
+  return { open: [...waiting, ...answered].map((r) => r.id), waiting: waiting.length, closed: closed.map((r) => r.id) };
 }
 
 /**

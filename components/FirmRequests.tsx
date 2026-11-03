@@ -1,7 +1,7 @@
 "use client";
 // The firm's side of document requests and the application's activity panel (docs/plan.md 6.5, M3-08).
-// Section 3 "Asked by the facility": requests that wait for the firm, each with its thread and an inline reply.
-// Section 6 "Closed requests": replied, skipped and withdrawn requests as history.
+// Section 3 "Asked by the facility": requests that wait for the firm, then those it has answered, each with its thread and an
+// inline reply while it waits. Section 6 "Closed requests": skipped and withdrawn requests as history.
 // Open requests appear here once and nowhere else on the page.
 import { useMemo } from "react";
 import { formatDateTime } from "@/lib/client/format";
@@ -27,7 +27,7 @@ export function FirmRequests({ applicationId, part = "all" }: { applicationId: s
   return (
     <>
       {part !== "closed" ? (
-        <Panel title="Asked by the facility" meta={ids.open.length ? `${ids.open.length} waiting for you` : undefined}>
+        <Panel title="Asked by the facility" meta={ids.waiting ? `${ids.waiting} waiting for you` : undefined}>
           {ids.open.length === 0 ? (
             <EmptyState title="Nothing asked of you">If the facility asks for a document or an answer, it appears here with a place to reply.</EmptyState>
           ) : (

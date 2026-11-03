@@ -9,7 +9,9 @@ import type { ActorRef } from "@/lib/domain/stamp";
 import { actorStamp } from "@/lib/domain/stamp";
 import type { Application, AuditEntry, Db, DocumentRequest, FileRef, RequestMessage } from "@/lib/domain/types";
 import { applicationActivity, applicationRequests, requestThreadView, visibilitySentence } from "@/lib/domain/views/requestThread";
-import { addStaff, bootstrapAdmin, chooseOwnPasscode, newHarness, setupFacility, setupFirm } from "./helpers";
+import { addDaysISO, istDate } from "@/lib/core/dates";
+import { appWorld, fillAndSubmit, newDraft } from "./appWorld";
+import { FIXED_NOW, addStaff, fileInput, bootstrapAdmin, chooseOwnPasscode, newHarness, setupFacility, setupFirm } from "./helpers";
 
 afterEach(() => __resetLoaderForTests());
 
@@ -154,7 +156,7 @@ describe("requestThreadView", () => {
 });
 
 describe("applicationRequests", () => {
-  it("splits open (oldest due first) from closed (newest first) and hides them from other firms", async () => {
+  it("keeps open then answered requests together (oldest due first), closes skipped and withdrawn (newest first), and hides them from other firms", async () => {
     const w = await world();
     w.db.docRequests.push(
       w.request({ id: "REQ-0001", status: "open", dueDate: "2026-11-20" }),
@@ -163,9 +165,44 @@ describe("applicationRequests", () => {
       w.request({ id: "REQ-0004", status: "waived", updatedAt: "2026-11-03T00:00:00.000Z" }),
       w.request({ id: "REQ-0005", status: "open", applicationId: "APP-0002" })
     );
-    expect(applicationRequests(w.db, w.firmAdmin, "APP-0001")).toEqual({ open: ["REQ-0002", "REQ-0001"], closed: ["REQ-0004", "REQ-0003"] });
+    expect(applicationRequests(w.db, w.firmAdmin, "APP-0001")).toEqual({ open: ["REQ-0002", "REQ-0001", "REQ-0003"], waiting: 2, closed: ["REQ-0004"] });
     expect(applicationRequests(w.db, w.otherFirmAdmin, "APP-0001")).toBeNull();
     expect(applicationRequests(w.db, w.owner, "APP-0002")).toBeNull();
+  });
+});
+
+describe("with the real commands", () => {
+  it("follows a request through ask, reply, send back, reply, skip: the firm and the facility see the same thread", async () => {
+    const w = await appWorld();
+    const id = await newDraft(w);
+    await fillAndSubmit(w, id);
+    const firm = { accountId: w.firm.accountId, orgId: w.firm.orgId };
+    const op = { accountId: w.op.accountId, orgId: w.op.orgId };
+    const dueDate = addDaysISO(istDate(FIXED_NOW), 3);
+
+    w.as(w.op);
+    await w.h.dispatch("raiseRequest", { applicationId: id, what: "Load cell certificate", why: "Needed for the range safety file", dueDate, responseType: "file", visibleToRoles: ["safety_officer"] });
+    let t = requestThreadView(w.db(), firm, id, "REQ-0001", istDate(FIXED_NOW))!;
+    expect(t).toMatchObject({ status: "open", dueInDays: 3, can: { reply: true } });
+    expect(t.messages).toEqual([]); // the first message repeats the reason shown as the quote
+
+    w.as(w.firm);
+    await w.h.dispatch("respondToRequest", { requestId: "REQ-0001", files: [{ file: await fileInput("cert.pdf", "cert bytes") }] });
+    t = requestThreadView(w.db(), op, id, "REQ-0001", istDate(FIXED_NOW))!;
+    expect(t).toMatchObject({ status: "supplied", can: { reply: false, reopen: true, waive: true, withdraw: false }, restrictedReason: "Restricted to: Safety officer" });
+    expect(t.messages.map((m) => [m.kind, m.restricted])).toEqual([["response", true]]);
+
+    w.as(w.op);
+    await w.h.dispatch("reopenRequest", { requestId: "REQ-0001", text: "Not readable, please resend" });
+    await w.h.dispatch("waiveRequest", { requestId: "REQ-0001", reason: "Seen on site instead" });
+    t = requestThreadView(w.db(), firm, id, "REQ-0001", istDate(FIXED_NOW))!;
+    expect(t.messages.map((m) => [m.kind, m.highlight, m.text])).toEqual([
+      ["response", false, ""], ["reopen", true, "Not readable, please resend"], ["waive", false, "Seen on site instead"]
+    ]);
+    expect(applicationRequests(w.db(), firm, id)).toEqual({ open: [], waiting: 0, closed: ["REQ-0001"] });
+    const activity = applicationActivity(w.db(), firm, id).map((r) => r.action);
+    expect(activity.some((a) => a.includes("REQ-0001"))).toBe(true);
+    expect(applicationActivity(w.db(), op, id).length).toBeGreaterThan(0);
   });
 });
 
