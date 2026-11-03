@@ -353,3 +353,19 @@ a.pick[aria-current="true"]{background:var(--raise);box-shadow:inset 3px 0 0 var
   .cl-line{break-inside:avoid}
   .stage-group{break-inside:avoid-page}
 }
+
+/* ---------- verdict block and /verify (M4-10) ---------- */
+.verdict{border-left-width:6px}
+.verdict.v-ok{border-left-color:var(--ok)}
+.verdict.v-r{border-left-color:var(--red)}
+.verdict.v-a{border-left-color:var(--hazard-strong)}
+.verdict-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.verdict-word{font:700 36px/1.1 var(--display);letter-spacing:.005em;outline-offset:4px}
+.v-ok .verdict-word{color:var(--ok)}
+.v-r .verdict-word{color:var(--red)}
+.v-a .verdict-word{color:var(--hazard-ink)}
+.verdict-sentence{font-size:16px}
+.verdict-details{border-top:1px solid var(--line-2);padding-top:16px}
+.fp{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.verify-list td .btn{min-height:32px}
+@media (max-width:600px){.verdict-word{font-size:30px}}
