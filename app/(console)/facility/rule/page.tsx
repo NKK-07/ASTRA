@@ -4,6 +4,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { RequireCap } from "@/components/Guard";
+import RulePreview from "@/components/RulePreview";
 import Shell from "@/components/Shell";
 import { Alert, Banner, Button, Checkbox, Disclosure, Head, Input, Panel, StatusLine, Tag, Textarea, useFocusFirstInvalid } from "@/components/ui";
 import { formatDateTime } from "@/lib/client/format";
@@ -49,6 +50,13 @@ function RuleForm({ page }: { page: RulePage }) {
     };
     return { weights, perFirmCap: f.cap.trim() === "" ? null : num(f.cap), batching, note };
   };
+
+  // The rule as typed so far, for the preview; unfinished fields are NaN and the preview says so.
+  const edited = useMemo(() => {
+    const b = build();
+    return { version: next, weights: b.weights, perFirmCap: b.perFirmCap, batching };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [f, batching, next]);
 
   function review(e: FormEvent) {
     e.preventDefault();
@@ -96,6 +104,7 @@ function RuleForm({ page }: { page: RulePage }) {
         hint="Trials with the same test family, calibre, instrumentation and safety template pay for one set-up between them." />
       <Textarea label="Why you are changing it" required={false} value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} rows={2}
         hint="Shown in the version history." />
+      <RulePreview edited={edited} />
       <Alert>{alert}</Alert>
       <div className="row"><Button type="submit" variant="primary">Review and save as v{next}</Button></div>
       <StatusLine>{saved}</StatusLine>

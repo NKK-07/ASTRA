@@ -1,5 +1,5 @@
 "use client";
-// The MoD view (docs/plan.md 6.1, 6.5, M4-11, T-030; panels 7 and 8 are not built). Until a verified proof range exists it is one page-level state:
+// The MoD view (docs/plan.md 6.1, 6.5, M4-11, T-030). Until a verified proof range exists it is one page-level state:
 // "No data yet". Afterwards: a quarter selector, then the panels as tables, each with a specific empty body.
 // Every figure is computed from records in this browser. This page is also the home of MoD oversight accounts, so it
 // must exist: without it /home would loop through the 404 page.
@@ -11,7 +11,7 @@ import { formatDate, formatDateTime } from "@/lib/client/format";
 import { useApp } from "@/lib/client/store";
 import {
   FIRM_NAMES_NOTE, RUN_STATE_LABELS, ministryAggregates, ministryQuarters,
-  type CountRow, type MinistryAggregates
+  type CountRow, type MinistryAggregates, type RequestsAfterSubmission, type Turnaround
 } from "@/lib/domain/views/ministry";
 
 const dash = (v: number | null): string => (v === null ? "n/a" : String(v));
@@ -34,6 +34,20 @@ function CountTable({ caption, first, rows }: { caption: string; first: string; 
       {rows.map((r) => <tr key={r.label}><th scope="row">{r.label}</th><td className="num">{r.count}</td></tr>)}
     </Table>
   );
+}
+
+function TurnaroundRow({ label, t }: { label: string; t: Turnaround }) {
+  return (
+    <tr>
+      <th scope="row">{label}</th>
+      <td className="num">{t.count}</td><td className="num">{dash(t.medianDays)}</td><td className="num">{dash(t.maxDays)}</td>
+    </tr>
+  );
+}
+
+function shareText(a: RequestsAfterSubmission): string {
+  if (a.sharePercent === null) return "No applications were submitted in this quarter.";
+  return `${a.applicationsWithOne} of ${a.applicationsSubmitted} applications submitted in this quarter (${a.sharePercent}%) have at least one request.`;
 }
 
 function Panels({ m }: { m: MinistryAggregates }) {
@@ -130,6 +144,36 @@ function Panels({ m }: { m: MinistryAggregates }) {
         ) : (
           <Table caption={`Verified proof ranges with no window in ${q}`} head={<th scope="col">Proof range</th>}>
             {m.rangesWithoutWindow.map((r) => <tr key={r.facilityId}><th scope="row">{r.facility}</th></tr>)}
+          </Table>
+        )}
+      </Panel>
+
+      <Panel title="Requests after submission" meta={m.afterSubmission.total ? `${m.afterSubmission.total} in ${q}` : undefined}>
+        {m.afterSubmission.total === 0 ? (
+          <EmptyState title={`No requests after submission in ${q}`}>Requests for more documents appear here once a facility asks a firm for something after an application is submitted.</EmptyState>
+        ) : (
+          <>
+            <Table caption={`Requests after submission by facility and stage, ${q}`} head={<>
+              <th scope="col">Facility</th><th scope="col">Stage</th><th scope="col" className="num">Requests</th>
+            </>}>
+              {m.afterSubmission.byFacilityStage.map((r) => (
+                <tr key={`${r.facility}|${r.stage}`}><th scope="row">{r.facility}</th><td>{r.stage}</td><td className="num">{r.count}</td></tr>
+              ))}
+            </Table>
+            <p className="small muted pb">{shareText(m.afterSubmission)}</p>
+          </>
+        )}
+      </Panel>
+
+      <Panel title="Time to decision and approval to trial">
+        {m.timeToDecision.count === 0 && m.approvalToTrial.count === 0 ? (
+          <EmptyState title={`No decisions or trials in ${q}`}>Turnaround appears here once an application is decided or a trial record is dated in this quarter.</EmptyState>
+        ) : (
+          <Table caption={`Turnaround in days, ${q}`} head={<>
+            <th scope="col">Measure</th><th scope="col" className="num">Cases</th><th scope="col" className="num">Median days</th><th scope="col" className="num">Longest days</th>
+          </>}>
+            <TurnaroundRow label="Submission to decision" t={m.timeToDecision} />
+            <TurnaroundRow label="Approval to trial" t={m.approvalToTrial} />
           </Table>
         )}
       </Panel>

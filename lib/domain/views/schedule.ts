@@ -6,7 +6,8 @@ import {
   priorityOf, type AllocationResult, type AllocRequestInput, type PriorityBreakdown, type RuleInput
 } from "../../core/scheduler";
 import type { ActorRef } from "../stamp";
-import type { AllocationProposal, BumpEntry, Db, Id, ISODate, ISODateTime, ReservedWindow, SlotRequest } from "../types";
+import type { AllocationProposal, BumpEntry, Db, Id, ISODate, ISODateTime, ReservedWindow } from "../types";
+import { firmPseudonyms } from "../redact";
 import { ruleVersion } from "./rule";
 import { windowPage, type WindowViewer } from "./windows";
 
@@ -210,13 +211,8 @@ export const outOfDateText = (n: number): string => `Out of date: ${plural(n, "b
 function labeller(db: Db, win: ReservedWindow, viewer: WindowViewer, viewerOrgId: Id | undefined) {
   const requests = db.slotRequests.filter((r) => r.windowId === win.id);
   const byId = new Map(requests.map((r) => [r.id, r]));
-  // One global pseudonym per firm in this window: by the firm's first request, so every viewer sees the same number.
-  const first = new Map<Id, SlotRequest>();
-  for (const r of requests) {
-    const f = first.get(r.firmId);
-    if (!f || r.createdAt < f.createdAt || (r.createdAt === f.createdAt && r.id < f.id)) first.set(r.firmId, r);
-  }
-  const firmNo = new Map([...first.entries()].sort(([, a], [, b]) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : a.id < b.id ? -1 : 1)).map(([firmId], i) => [firmId, i + 1]));
+  // One global pseudonym per firm in this window (redact.ts), the same as in the queue, so every viewer sees the same number.
+  const firmNo = firmPseudonyms(db, win.id);
   const testName = (id: Id) => db.facilityTests.find((t) => t.id === id)?.name ?? id;
   const productName = (id: Id) => db.products.find((p) => p.id === id)?.name ?? id;
   const firmName = (id: Id) => db.orgs.find((o) => o.id === id)?.name ?? id;
