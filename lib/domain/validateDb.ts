@@ -155,6 +155,68 @@ function check(db: Db, opts: ValidateOptions): string[] {
     if (!isObj(e.viewer) || !isObj(e.file) || !isStr(e.firmId) || !isObj(e.context)) errors.push(`Access event ${e.id}: its viewer, file, firm or context is missing.`);
   }
 
+  // ---- applications, requests, windows, slot requests and trial records: the fields the M3/M4 views index into ----
+  const strList = (v: unknown): boolean => Array.isArray(v) && v.every(isStr);
+  const stampOk = (s: unknown): boolean => isObj(s) && isStr(s.accountId) && isStr(s.name);
+  const APP_STATUSES = new Set(["draft", "submitted", "under_review", "approved", "rejected", "completed", "withdrawn"]);
+  for (const a of d.applications as Rec[]) {
+    if (!isStr(a.firmId) || !firmIds.has(a.firmId) || !isStr(a.facilityId) || !orgs.some((o) => o.id === a.facilityId && o.kind === "facility") || !isStr(a.productId)) {
+      errors.push(`Application ${a.id}: its firm, facility or product does not exist.`);
+    }
+    if (!strList(a.testIds) || !strList(a.openedStages) || !isStr(a.status) || !APP_STATUSES.has(a.status)) errors.push(`Application ${a.id}: its tests, stages or status are not valid.`);
+    if (!isObj(a.answers) || !isObj(a.answers.custom) || !isObj(a.responses)) errors.push(`Application ${a.id}: its answers or responses are missing.`);
+    else if (Object.values(a.responses as Rec).some((r) => !isObj(r) || !Array.isArray(r.files))) errors.push(`Application ${a.id}: a response is not valid.`);
+    if (a.status !== "draft" && (!isObj(a.bound) || !Array.isArray((a.bound as Rec).lines) || !isObj(a.firmSnapshot) || !isObj(a.productSnapshot) || !Array.isArray(a.testSnapshot))) {
+      errors.push(`Application ${a.id}: it was submitted but its fixed checklist or snapshots are missing.`);
+    }
+    if (!isStr(a.createdAt) || !isStr(a.updatedAt)) errors.push(`Application ${a.id}: its dates are missing.`);
+  }
+  const appIds = new Set((d.applications as Rec[]).map((a) => a.id as string));
+  const REQ_STATUSES = new Set(["open", "supplied", "waived", "withdrawn"]);
+  for (const r of d.docRequests as Rec[]) {
+    if (!isStr(r.applicationId) || !appIds.has(r.applicationId) || !isStr(r.firmId) || !isStr(r.facilityId)) errors.push(`Request ${r.id}: its application, firm or facility does not exist.`);
+    if (!isStr(r.what) || !isStr(r.why) || !isStr(r.dueDate) || !isStr(r.status) || !REQ_STATUSES.has(r.status) || typeof r.required !== "boolean") errors.push(`Request ${r.id}: its text, due date, status or required flag is missing.`);
+    if (!strList(r.visibleToRoles) || !stampOk(r.raisedBy)) errors.push(`Request ${r.id}: its roles or the person who asked are missing.`);
+    if (!Array.isArray(r.thread) || r.thread.some((m: unknown) => !isObj(m) || !isStr(m.kind) || !isStr(m.text) || !Array.isArray(m.files) || !stampOk(m.by))) errors.push(`Request ${r.id}: its thread is not valid.`);
+  }
+  const WINDOW_STATUSES = new Set(["draft", "open", "closed", "proposed", "published"]);
+  for (const w of d.windows as Rec[]) {
+    if (!isStr(w.facilityId) || !orgs.some((o) => o.id === w.facilityId && o.kind === "facility")) errors.push(`Window ${w.id}: its facility does not exist.`);
+    if (!isStr(w.quarter) || !strList(w.days) || (w.days as unknown[]).length === 0 || typeof w.dayHours !== "number" || !isStr(w.closesOn) || !isStr(w.status) || !WINDOW_STATUSES.has(w.status)) errors.push(`Window ${w.id}: its quarter, days, hours, closing date or status are not valid.`);
+    if (!Array.isArray(w.proposals) || !Array.isArray(w.bumps)) { errors.push(`Window ${w.id}: its proposals or bumps are missing.`); continue; }
+    w.proposals.forEach((p: unknown, i: number) => {
+      const ok = isObj(p) && p.no === i + 1 && isCount(p.ruleVersion) && isStr(p.asOf) && Array.isArray(p.inputs) && p.inputs.every((x: unknown) => isObj(x) && isStr(x.id) && isObj(x.factors) && isObj(x.batch)) &&
+        strList(p.excluded) && isCount(p.bumpSeqAtRun) && isObj(p.result) && Array.isArray((p.result as Rec).placements) && Array.isArray((p.result as Rec).waitlist);
+      if (!ok) errors.push(`Window ${w.id}: proposal ${i + 1} is not valid.`);
+    });
+    let lastBump = 0;
+    w.bumps.forEach((b: unknown, i: number) => {
+      const ok = isObj(b) && isCount(b.seq) && b.seq > lastBump && isStr(b.requestId) && (b.action === "bump" || b.action === "reinstate") && isStr(b.reason) && stampOk(b.by);
+      if (!ok) errors.push(`Window ${w.id}: bump entry ${i + 1} is not valid.`);
+      else lastBump = b.seq as number;
+    });
+    if (w.status === "published" && !(isCount(w.publishedProposalNo) && w.proposals.some((p: unknown) => (p as Rec).no === w.publishedProposalNo))) errors.push(`Window ${w.id}: it is published but the published proposal does not exist.`);
+  }
+  const winIds = new Set((d.windows as Rec[]).map((w) => w.id as string));
+  for (const s of d.slotRequests as Rec[]) {
+    if (!isStr(s.windowId) || !winIds.has(s.windowId) || !isStr(s.applicationId) || !appIds.has(s.applicationId) || !isStr(s.firmId) || !isStr(s.facilityId) || !isStr(s.testId) || !isStr(s.calibre)) errors.push(`Slot request ${s.id}: its window, application, firm, test or calibre does not exist.`);
+    const m = s.milestone;
+    if (!isObj(m) || typeof m.claimed !== "boolean" || !["none", "pending", "accepted", "rejected"].includes(m.status as string) || (m.claimed && fileProblem(isObj(m.evidence) ? m.evidence.file : undefined))) errors.push(`Slot request ${s.id}: its milestone claim is not valid.`);
+  }
+  for (const r of d.records as Rec[]) {
+    if (!isStr(r.applicationId) || !appIds.has(r.applicationId) || !isStr(r.firmId) || !isStr(r.facilityId) || !isStr(r.testId) || !isStr(r.date)) errors.push(`Record ${r.id}: its application, firm, facility, test or date is missing.`);
+    if (!isObj(r.names) || !isStr(r.names.firm) || !isStr(r.names.facility) || !isStr(r.names.product) || !isStr(r.names.test)) errors.push(`Record ${r.id}: its frozen names are missing.`);
+    if (!strList(r.requiredSignoffs) || !Array.isArray(r.signoffs) || !Array.isArray(r.verifications)) errors.push(`Record ${r.id}: its sign-offs or verifications are missing.`);
+    if (!Array.isArray(r.files) || r.files.some((f: unknown) => !isObj(f) || fileProblem(f.file) || !isStr(f.kind) || (f.side !== "facility" && f.side !== "firm"))) errors.push(`Record ${r.id}: a file is not valid.`);
+    if (Array.isArray(r.signoffs) && r.signoffs.some((s: unknown) => !isObj(s) || !isStr(s.role) || !isStr(s.accountId) || !isStr(s.name) || !isStr(s.at))) errors.push(`Record ${r.id}: a sign-off is not valid.`);
+    if (r.result !== undefined && (!isObj(r.result) || !isStr(r.result.outcome) || !isStr(r.result.remarks))) errors.push(`Record ${r.id}: its result is not valid.`);
+    if (r.seal !== undefined) {
+      const s = r.seal;
+      if (!isObj(s) || !isStr(s.digest) || !isStr(s.signature) || !isStr(s.keyId) || !isStr(s.signedAt) || !isStr(s.instanceId)) errors.push(`Record ${r.id}: its seal is not valid.`);
+      else if (!isObj(r.result)) errors.push(`Record ${r.id}: it is sealed but has no result.`);
+    }
+  }
+
   // ---- memberships: grants are a list, and the account and organisation exist ----
   const accountIds = new Set(accounts.map((a) => a.id as string));
   const orgIds = new Set(orgs.map((o) => o.id as string));
