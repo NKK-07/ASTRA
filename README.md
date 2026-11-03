@@ -3,55 +3,78 @@
 One front door to India's defence test ranges, from prototype to procurement.
 Built for the Seva Innovation Challenge 2026 (shared defence testing, certification and prototype-to-procurement access), on the Raksha Mantri's revised SOP of 7 October 2026.
 
-> Prototype with **unclassified demo data only**. Facility names marked "unverified" are illustrative until checked against the SOP annexures.
+> **Prototype.** Everything is stored in the browser that uses it. No account, firm, facility, application or record is pre-loaded: everything you see was typed in during use. Authentication, privacy and seals of browser-entered data are weaker than a production system and are labelled as such on screen.
 
-## What works
+## What it is
 
-| Promise (pitch deck) | In the app |
-| --- | --- |
-| **Find** any DRDO, DGQA, Service or DTIS facility by test and standard | `/find`: search, test chips, owner and NABL filters, product test matrix, ranked results with reasons |
-| **Check** the SOP waiver and slot rules before applying | `/check`: rules engine (`lib/core/eligibility.ts`) with rule references, charges estimate, document list |
-| **Apply** once, auto-filled | `/apply`: application built from the firm profile, submitted to the facility; printable pack at `/apply/[id]` |
-| **Book** the 3-day reserved slot fairly | `/book`: published priority rule, deterministic batching scheduler (`lib/core/scheduler.ts`), with vs without batching, waitlist with reasons, bump with a logged reason, approve and publish |
-| **Prove** results QA can trust | `/record/[id]`: files hashed with SHA-256 in the browser, sign-offs, server-side Ed25519 seal (`/api/v1/seal`), verification (`/api/v1/verify`), tamper demo, file check |
-| **Sell**: path to an order | `/order`: seven-stage tracker that advances on real events (share → QA → pass → buyer invite), buyer-need matching |
-| A console for **every party** | Operator, range authority, QA, programme body, buyer, Ministry, admin, each with its own dashboard on the same record |
-| EN / हिन्दी | Language switch in the top bar (interface text; record data stays as entered) |
+A working prototype of the path from a firm's application to a sealed, verifiable trial record:
 
-### Demo story (about 3 minutes)
+- **Register and verify.** Firms and facilities register; a platform admin verifies them. MoD oversight accounts get a read-only view.
+- **Define.** Facilities define tests, calibres and a checklist; the platform admin can publish platform-wide lines.
+- **Apply.** A firm applies against the merged checklist, which is fixed at submission. Facility staff raise requests; the firm answers with files.
+- **Reserve.** A proof range opens one reserved window per quarter, runs a deterministic allocation with batching, bumps with a logged reason, and publishes. Other firms appear as Firm 1, Firm 2 and so on.
+- **Prove.** Range staff and the firm sign a trial record; the server seals it with an Ed25519 key; anyone can check the exported file at `/verify`, signed out.
+- **Oversee.** MoD sees demand against reserved capacity, bumps, sealed records and time to decision, computed from the records in the browser.
 
-1. Sign in as **Industry applicant** → Find → Check eligibility → Start application → Submit.
-2. **Book a slot** → Request this slot (LM-7). Open **Evidence** → TR-2026-1118 → Verify integrity → Try a tampered copy → Share with QA.
-3. Switch to **Range authority** (top-right) → Reserved window → Close window → **Run allocation** (watch trials drop into days; 6 without batching vs 11 with) → Approve and publish.
-4. **Facility operator** → Applications → Approve. Trial records → Open record → drop files → Sign ×3 → Seal record.
-5. **QA and certification** → Verify → plan visit → Pass. **Programme body** → Confirm sanction. **Buyer** → Invite to user trials.
-6. **Ministry oversight** → live demand vs capacity, requests by scheme, audit trail. **Admin** → Reset demo data.
+## What the prototype labels honestly
+
+- **Data lives in this browser only** (IndexedDB). Clearing site data deletes it. Admins can export and restore a backup file.
+- **Each person signs in with their own account** (passcode hashed in the browser). To act as different people, use a separate browser tab for each.
+- **The seal proves the record is unchanged since it was sealed. It does not prove who entered it.** In this prototype anyone can submit a record to the sealing service. Every verdict says so.
+- **Development key.** Without a real `SEAL_SECRET`, a public development key is used. Anyone can forge seals made with it. A production deployment refuses to seal with it, and reports any seal made with it as "Not trustworthy", never as valid.
+- Files are fingerprinted (SHA-256) in the browser and stay there. Only names, sizes and fingerprints reach the server.
+- Use unclassified information only.
 
 ## Run locally
 
+Requires Node 20 or later.
+
 ```bash
 npm install
-npm run dev        # http://localhost:3000
-npm test           # scheduler, eligibility and sealing tests
+cp .env.example .env.local     # then set SEAL_SECRET (at least 32 random characters)
+npm run dev                    # http://localhost:3000
+npm test                       # unit, route and end-to-end tests (no browser needed)
+npm run build                  # production build
 ```
 
-## Deploy to Vercel
+Open the app on `http://localhost:3000` or over HTTPS. The browser blocks the encryption it needs on plain `http` addresses such as a LAN IP.
 
-1. Push this folder to a GitHub repository.
-2. In Vercel: **Add New → Project → Import** the repository. Framework: Next.js (auto-detected). No build settings to change.
-3. Optional but recommended: **Settings → Environment Variables → `SEAL_SECRET`** = a long random string. Without it, a public demo key seals records (the seeded records are sealed with that demo key and will show "older platform key" once you set your own).
-4. Deploy. Check `https://<your-app>.vercel.app/api/v1/health`.
+`SEAL_SECRET` derives the platform's Ed25519 sealing key. It must be at least 32 characters; a shorter value is ignored and the development key is used. `npm start` runs with `NODE_ENV=production`, so without a real `SEAL_SECRET` it refuses to seal; for a local rehearsal only, set `ALLOW_DEV_SEAL=1`. The admin overview shows "Development key: set SEAL_SECRET" until you set a real one.
 
-Or from a terminal: `npx vercel` then `npx vercel --prod`.
+### Walk the whole flow
+
+Follow section 8 of [`docs/plan.md`](docs/plan.md), "End-to-end acceptance script": 31 steps from first admin set-up to a sealed, exported and re-verified record. It names every account, file and expected result. Use a fresh browser profile (or Clear site data) and set `SEAL_SECRET` in `.env.local` first.
+
+## Deploy to Vercel (runbook for the project owner)
+
+Nothing here deploys automatically.
+
+1. Create a Vercel project for this repository (Framework: Next.js, auto-detected; no build settings to change).
+2. Set `SEAL_SECRET` (at least 32 random characters) for **Production** and **Preview** under Settings, Environment Variables.
+3. Deploy.
+4. Check, on the deployed address:
+   - `/api/v1/health` answers `{"ok":true,...}`.
+   - `/api/v1/key` shows `"sealingEnabled": true` and every key with `"dev": false`.
+   - IndexedDB works and the fonts load (open `/`; the page should not show the "storage is blocked" screen).
+   - Section 8 steps 1 to 4 of the plan, in a fresh browser profile.
+5. Retire any old deployment of the earlier persona prototype so evaluators do not open the wrong one.
+6. Rehearse the full script once and keep the rehearsal backup privately as a recovery net. It is your own working data: never ship it, commit it or present it as sample data.
+7. Record a short screen video of the walk for evaluators.
+
+Without `SEAL_SECRET`, a production deployment (`VERCEL_ENV=production`) answers 503 to `POST /api/v1/seal` and the record page says "Sealing is switched off on this server because it has no SEAL_SECRET." Verification keeps working.
+
+`vercel.json` applies `cleanUrls` and a long cache header on `/assets/*` to this deployment; both are harmless.
 
 ## How it is built
 
-- Next.js 14 (App Router) + TypeScript, no UI framework; design tokens from the AstraTest Bharat "Console" design system in `app/globals.css`.
-- `lib/core/`: pure, tested logic: eligibility rules, scheduler, sealing helpers, buyer matching.
-- `app/api/v1/`: `seal`, `verify`, `key`, `allocate`, `eligibility`, `health`. Seal and verify recompute the canonical record digest on the server.
-- `lib/store.ts`: demo persistence with Zustand in the browser's localStorage, so every role sees one shared record as you switch roles. **Production step:** replace this module with API calls to PostgreSQL (Drizzle) as planned in doc 02; the core logic and API contracts stay the same.
-- `scripts/seal-seed.mjs`: re-seals the seeded records if you change their demo files.
+- Next.js 14 (App Router) and TypeScript. All pages are client components; the first render is a loading screen while the browser database opens.
+- `lib/core/`: pure, tested logic (checklist and condition language, scheduler, seal and verdict, dates, SHA-256). No framework imports.
+- `lib/domain/`: the data model, permissions, audit and the **commands** that are the only way to write (`dispatch("<command>", json)`), plus **views** that pages read through.
+- `lib/client/`: the IndexedDB store, backup, file hashing and the dispatcher (immer and zustand).
+- `app/api/v1/`: stateless helpers: `seal`, `verify`, `key`, `allocate`, `health`. They store nothing; each seal and verify call writes one log line.
+- `tests/`: vitest with `fake-indexeddb`; every test builds its data through the commands.
+- Design tokens and component styles are in `app/globals.css`; shared primitives are in `components/ui.tsx`.
 
 ## Security notes
 
-Unclassified data only. Files are hashed in the browser and never uploaded. The sealing key is derived from `SEAL_SECRET` on the server. Production hosting: NIC Cloud or a MeitY-empanelled Indian cloud, following CERT-In rules (6-hour incident reporting, 180-day logs). Security headers are set in `next.config.mjs`.
+Unclassified data only. Production hosting is planned on NIC Cloud or a MeitY-empanelled Indian cloud, following CERT-In rules (6-hour incident reporting, 180-day logs). Security headers are set in `next.config.mjs`. Server persistence, real authentication and a registry-backed seal are the planned next step (see `docs/plan.md` section 9.5).

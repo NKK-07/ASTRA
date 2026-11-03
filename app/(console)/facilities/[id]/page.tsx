@@ -6,9 +6,11 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo } from "react";
 import ChecklistView from "@/components/ChecklistView";
+import RulingsList from "@/components/RulingsList";
 import Shell from "@/components/Shell";
 import { Banner, ButtonLink, EmptyState, Head, Panel, Tag } from "@/components/ui";
 import { useApp } from "@/lib/client/store";
+import { rulings } from "@/lib/core/eligibility";
 import { roleLabel } from "@/lib/domain/roles";
 import { conditionLabels, mergedPublished, publishedVersions } from "@/lib/domain/views/checklist";
 import { facilityPage } from "@/lib/domain/views/directory";
@@ -39,6 +41,8 @@ export default function FacilityPage() {
   }
 
   const { facility: f, preview, canStartApplication } = page;
+  // Which scheme the firm will choose is not known on this page, so the charges ruling says the waiver depends on it.
+  const ruleList = rulings({ facilityKind: f.kindId, facilityName: f.name, checklistVersion: version.facility, funded: null, testsKnown: false, testCount: f.tests.length, excludedItems: f.excludedItems });
   return (
     <Shell title={f.name}>
       <Head
@@ -68,6 +72,10 @@ export default function FacilityPage() {
                 ))}
               </ul>
             )}
+          </Panel>
+
+          <Panel title="What the rules say">
+            <RulingsList rulings={ruleList} />
           </Panel>
 
           <Panel title="What it needs from you">

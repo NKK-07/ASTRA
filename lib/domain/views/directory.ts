@@ -89,7 +89,7 @@ export function filterOptions(entries: DirectoryEntry[]): DirectoryFilterOptions
 
 export interface FacilityPage {
   id: Id; name: string;
-  owningBody: string; kind: string;
+  owningBody: string; kind: string; kindId: FacilityOrg["facilityKind"];
   location: FacilityOrg["location"];
   description: string; excludedItems: string; safetyLimits: string;
   numericLimits: FacilityOrg["numericLimits"];
@@ -127,7 +127,7 @@ export function facilityPage(db: Db, viewer: ActorRef | null | undefined, id: Id
     preview: !accepting,
     canStartApplication: accepting && !!viewer && can(db, viewer, "firm.apply"),
     facility: {
-      id: f.id, name: f.name, owningBody: owningBodyLabel(f), kind: kindLabel(f), location: f.location,
+      id: f.id, name: f.name, owningBody: owningBodyLabel(f), kind: kindLabel(f), kindId: f.facilityKind, location: f.location,
       description: f.description, excludedItems: f.excludedItems, safetyLimits: f.safetyLimits,
       numericLimits: f.numericLimits, nodalOfficer: f.nodalOfficer,
       tests: tests.map((t) => ({
