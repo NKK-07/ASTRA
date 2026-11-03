@@ -16,7 +16,7 @@ import {
 } from "@/lib/domain/views/workspace";
 import ConfirmDialog from "./ConfirmDialog";
 import { sourceTag } from "./ChecklistView";
-import { ActivityPanel, FirmRequests } from "./FirmRequests";
+import { ActivityPanel, ClosedRequests, FirmRequests } from "./FirmRequests";
 import RulingsList from "./RulingsList";
 import StatusTag from "./StatusTag";
 import { Alert, Banner, Button, ButtonLink, Disclosure, EmptyState, Head, Panel, StatusLine, Tag, usePageTitle } from "./ui";
@@ -133,9 +133,7 @@ export function FirmWorkspace({ applicationId }: { applicationId: string }) {
             {officer.phone ? <p>{officer.phone}</p> : null}
           </div>
         </Panel>
-        <Panel title="Activity">
-          <ActivityPanel applicationId={applicationId} />
-        </Panel>
+        <ActivityPanel applicationId={applicationId} />
       </aside>
 
       <div className="ws-body">
@@ -144,7 +142,7 @@ export function FirmWorkspace({ applicationId }: { applicationId: string }) {
 
         <QuestionsPanel applicationId={applicationId} questions={view.questions} editable={draft} />
 
-        <FirmRequests applicationId={applicationId} />
+        <FirmRequests applicationId={applicationId} part="open" />
 
         <Panel title={progress.text}>
           {nothingNow ? (
@@ -190,6 +188,7 @@ export function FirmWorkspace({ applicationId }: { applicationId: string }) {
             </div>
           </Panel>
         ) : null}
+        <ClosedRequests applicationId={applicationId} />
       </div>
 
       {draft ? (
