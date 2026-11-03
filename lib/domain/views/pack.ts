@@ -126,7 +126,9 @@ export function applicationPack(db: Db, viewer: ActorRef | null | undefined, id:
         askedBy: `${r.raisedBy.name} (${roleWord(facility, r.raisedBy)})`, askedAt: r.createdAt, dueDate: r.dueDate,
         messages: r.thread.map((m) => ({
           by: m.by.name, role: roleWord(facility, m.by), at: m.at, kind: m.kind,
-          text: m.text, files: gate.ok ? m.files.map(fileOf) : [], restricted: !gate.ok && m.files.length > 0 ? gate.reason : null
+          // A reply the viewer's role may not open is hidden whole (as in requestThreadView), text included.
+          text: !gate.ok && m.kind === "response" ? "" : m.text, files: gate.ok ? m.files.map(fileOf) : [],
+          restricted: !gate.ok && m.kind === "response" ? gate.reason : null
         }))
       };
     });

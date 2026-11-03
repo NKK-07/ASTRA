@@ -194,7 +194,8 @@ const STAGES: StageDef[] = [
       const sent = db.applications.find((a) => a.submittedAt);
       if (sent) return { done: true, actor: firmAdminsOf(db, firmOfId(db, sent.firmId)), detail: `${sent.id} was submitted to ${facilityOfId(db, sent.facilityId)?.name ?? "a facility"}.`, link: { href: "/applications", label: "Open applications" } };
       const draft = db.applications.find((a) => a.status === "draft");
-      if (draft) return { done: false, actor: firmAdminsOf(db, firmOfId(db, draft.firmId)), detail: `${draft.id} is still a draft.`, link: { href: `/applications/${draft.id}`, label: "Finish the application" } };
+      // A draft does not exist for anyone but its firm (plan 3.4, 4.2); this page is readable signed out and by every facility, so it names nothing about it.
+      if (draft) return { done: false, actor: "A firm admin", detail: "An application is being prepared but has not been submitted.", link: { href: "/applications", label: "Open applications" } };
       const firm = firms(db).find((f) => f.verification.status === "verified" && db.products.some((p) => p.firmId === f.id && !p.archived));
       return { done: false, actor: firm ? firmAdminsOf(db, firm) : "A firm admin", detail: "No application has been submitted.", link: { href: "/facilities", label: "Find a facility" } };
     }

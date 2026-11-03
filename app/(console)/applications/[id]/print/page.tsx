@@ -59,7 +59,7 @@ function RequestBlock({ request, side }: { request: PackRequest; side: "firm" | 
             <li key={i}>
               <p className="small"><b>{m.by}</b> ({m.role}) · {formatDateTime(m.at)}</p>
               {m.text ? <p className="pack-text">{m.text}</p> : null}
-              {m.restricted ? <p className="small">{m.restricted}. The file is not listed in this copy.</p> : null}
+              {m.restricted ? <p className="small">{m.restricted}. The reply is not printed in this copy.</p> : null}
               <Files files={m.files} />
             </li>
           ))}

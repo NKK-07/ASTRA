@@ -122,7 +122,7 @@ export default function ScheduleTables(props: ScheduleTablesProps) {
       {run.bumpedAtRun.length > 0 ? (
         <section className="stack" aria-label="Left out of this run">
           <h3 className="small-title">Left out of this run because they were bumped</h3>
-          <ul>{run.bumpedAtRun.map((b) => <li key={b.requestId}><Item text={b.item} own={b.own} /> · Bumped: {b.reason}</li>)}</ul>
+          <ul>{run.bumpedAtRun.map((b) => <li key={b.requestId}><Item text={b.item} own={b.own} /> · Bumped{b.reason ? `: ${b.reason}` : ""}</li>)}</ul>
         </section>
       ) : null}
     </div>

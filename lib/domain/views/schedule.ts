@@ -268,14 +268,15 @@ function runView(
     const bump = bumpedNow.get(w.requestId);
     return {
       position: i + 1, requestId: w.requestId, item: l.text, own: l.own, priority: priorityText(w.priority), bumped: !!bump,
-      reason: bump ? `Bumped: ${bump.reason}` : waitlistReason(w.reason, { needHours: input ? input.setupHours + input.trialHours : 0, cap: rule?.perFirmCap ?? null })
+      reason: bump ? `Bumped${viewer === "firm" && !l.own ? "" : `: ${bump.reason}`}` : waitlistReason(w.reason, { needHours: input ? input.setupHours + input.trialHours : 0, cap: rule?.perFirmCap ?? null })
     };
   });
 
   const bumpedAtRun: BumpedRow[] = proposal.excluded.map((id) => {
     const l = label(id);
     const entry = [...win.bumps].filter((b) => b.requestId === id && b.action === "bump" && b.seq <= proposal.bumpSeqAtRun).pop();
-    return { requestId: id, item: l.text, own: l.own, reason: entry?.reason ?? "", seq: entry?.seq ?? 0 };
+    // Another firm's bump reason is for staff, oversight and that firm only (plan 4.4).
+    return { requestId: id, item: l.text, own: l.own, reason: viewer === "firm" && !l.own ? "" : entry?.reason ?? "", seq: entry?.seq ?? 0 };
   });
 
   return {

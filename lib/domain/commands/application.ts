@@ -49,8 +49,10 @@ export function ownApplication(db: Db, ctx: Ctx, applicationId: unknown, cap: "f
 export function facilityApplication(db: Db, ctx: Ctx, applicationId: unknown, cap: "facility.decide" | "facility.raise_request"): Application {
   assertCan(db, ctx.actor, cap);
   const app = db.applications.find((a) => a.id === applicationId);
-  if (!app || app.status === "draft") throw notFound();
+  if (!app) throw notFound();
+  // Ownership before the draft check: staff of another facility must not be able to tell a draft from a submitted application.
   assertFacilityCap(db, ctx.actor, app.facilityId, cap);
+  if (app.status === "draft") throw notFound();
   return app;
 }
 
