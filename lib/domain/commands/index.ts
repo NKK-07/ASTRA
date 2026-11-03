@@ -8,6 +8,8 @@ import { deactivateTest, saveBatchingLists, saveTest, updateFacilityProfile } fr
 import { addPlatformMember, backupExported, confirmRoleGrant, decideVerification } from "./platform";
 import { registerFacility, registerFirm, resubmitRegistration } from "./registration";
 import { addCustomRole, addFacilityMember, grantRole, revokeRole } from "./staff";
+import { saveRuleVersion } from "./rule";
+import { closeWindow, createWindow, openWindow } from "./windows";
 import type { CommandMap, InputIn, ResultIn } from "./types";
 
 export const COMMANDS = {
@@ -18,7 +20,8 @@ export const COMMANDS = {
   addFacilityMember, grantRole, revokeRole, addCustomRole,
   updateFacilityProfile, saveBatchingLists, saveTest, deactivateTest,
   editChecklistDraft, publishChecklist, discardChecklistDraft, importChecklistDraft,
-  updateFirmProfile, addFirmDocument, archiveFirmDocument, saveSchemeLink, saveProduct
+  updateFirmProfile, addFirmDocument, archiveFirmDocument, saveSchemeLink, saveProduct,
+  saveRuleVersion, createWindow, openWindow, closeWindow
 } as const satisfies CommandMap;
 
 export type CommandName = keyof typeof COMMANDS;
