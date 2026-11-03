@@ -298,3 +298,10 @@ export function requestsPage(db: Db, actor: ActorRef | null, windowId: Id, today
   return { viewer, window: win, facility, accepting, notAccepting, form, nothingToRequest, rows, claims, canReview };
 }
 
+/** priorityLines for an application given by id (components read views, never db collections); [] when it does not exist. */
+export function priorityLinesFor(
+  db: Db, applicationId: Id, win: ReservedWindow, rule: Pick<PriorityRule, "weights">, claimed: boolean, fmtDate: (d: ISODate) => string = (d) => d
+): PriorityLine[] {
+  const app = db.applications.find((a) => a.id === applicationId);
+  return app ? priorityLines(db, app, win, rule, claimed, fmtDate) : [];
+}

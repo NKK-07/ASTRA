@@ -6,7 +6,7 @@ import { formatDate } from "@/lib/client/format";
 import { dispatch, useApp } from "@/lib/client/store";
 import { istDate } from "@/lib/core/dates";
 import type { FileInput } from "@/lib/domain/files";
-import { priorityLines, requestsPage, type ClaimRow, type RequestsPage } from "@/lib/domain/views/allocation";
+import { priorityLinesFor, requestsPage, type ClaimRow, type RequestsPage } from "@/lib/domain/views/allocation";
 import FileLink from "./FileLink";
 import FilePicker from "./FilePicker";
 import { Alert, Banner, Button, Checkbox, EmptyState, Panel, Select, StatusLine, Textarea } from "./ui";
@@ -28,8 +28,7 @@ function RequestForm({ page, windowId }: { page: RequestsPage; windowId: string 
   const [done, setDone] = useState("");
 
   const lines = useMemo(() => {
-    const application = db.applications.find((a) => a.id === app.applicationId);
-    return application ? priorityLines(db, application, page.window, form.rule, claimed, formatDate) : [];
+    return priorityLinesFor(db, app.applicationId, page.window, form.rule, claimed, formatDate);
   }, [db, app.applicationId, page.window, form.rule, claimed]);
 
   async function submit(e: FormEvent) {

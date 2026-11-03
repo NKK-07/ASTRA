@@ -211,7 +211,7 @@ function ResultPanel({ recordId }: { recordId: string }) {
 
 function SignoffsPanel({ recordId }: { recordId: string }) {
   const page = usePage(recordId);
-  const [role, setRole] = useState<{ role: SignoffRole; label: string } | null>(null);
+  const [role, setSigning] = useState<{ role: SignoffRole; label: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [alert, setAlert] = useState("");
   const [done, setDone] = useState("");
@@ -224,7 +224,7 @@ function SignoffsPanel({ recordId }: { recordId: string }) {
       setDone(`Signed as ${role.label}.`);
     } catch (e) {
       setAlert((e as Error).message || "Something went wrong. Nothing was saved.");
-    } finally { setBusy(false); setRole(null); }
+    } finally { setBusy(false); setSigning(null); }
   }
 
   return (
@@ -235,7 +235,7 @@ function SignoffsPanel({ recordId }: { recordId: string }) {
             {page.signoffs.map((s) => (
               <li key={s.role} className="row">
                 {s.signed ? <span>Signed by {s.signed.name} ({s.label}) at {formatDateTime(s.signed.at)}</span> : null}
-                {!s.signed && s.canSign ? <Button variant="primary" onClick={() => setRole({ role: s.role, label: s.label })}>Sign as {s.label}</Button> : null}
+                {!s.signed && s.canSign ? <Button variant="primary" onClick={() => setSigning({ role: s.role, label: s.label })}>Sign as {s.label}</Button> : null}
                 {!s.signed && !s.canSign ? <span className="muted">{s.waitingText}</span> : null}
               </li>
             ))}
@@ -245,7 +245,7 @@ function SignoffsPanel({ recordId }: { recordId: string }) {
         <StatusLine>{busy ? "Signing…" : done}</StatusLine>
       </div>
       <ConfirmDialog open={!!role} title={`Sign as ${role?.label ?? ""}?`} confirmLabel="Sign" busyLabel="Signing…" busy={busy}
-        onConfirm={() => void sign()} onCancel={() => setRole(null)}>
+        onConfirm={() => void sign()} onCancel={() => setSigning(null)}>
         <p>Your name, organisation and the time are written on the record. You cannot undo a sign-off.</p>
       </ConfirmDialog>
     </Panel>
