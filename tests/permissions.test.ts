@@ -9,7 +9,11 @@ import {
   PENDING_RA_MESSAGE, ROLE_CAPS, assertCan, assertFacilityCap, assertFirmCap, assertPlatformCap, can, type Cap
 } from "@/lib/domain/permissions";
 import type { ActorStamp, Db, RoleKey } from "@/lib/domain/types";
-import { bootstrapAdmin, newHarness, quickHash } from "./helpers";
+import { canOpenRegistrationEvidence } from "@/lib/domain/access";
+import { appendAudit } from "@/lib/domain/audit";
+import { facilityPage } from "@/lib/domain/views/directory";
+import { visibleAudit } from "@/lib/domain/views/audit";
+import { addStaff, bootstrapAdmin, fileInput, newHarness, quickHash, setupFacility, setupFirm } from "./helpers";
 
 afterEach(() => __resetLoaderForTests());
 
@@ -251,5 +255,117 @@ describe("every registered command refuses unauthenticated and foreign actors (r
     await h.dispatch("recordSignOut", undefined).catch(() => undefined); // signed out: a no-op or a refusal, never a change
     await expect(h.dispatch("changePasscode", { previousHashB64: "x", passcode: await quickHash("another-pass") })).rejects.toBeTruthy();
     expect(h.state()!.db).toBe(before.db);
+  });
+});
+
+// ---- M2-16: the matrix rows that are not capabilities (evidence, finding facilities, audit scope), both ways ----
+// They need data a role can read, so the world gets two more test-only commands in place of hand-built state.
+const seedTest: Command<{ facilityId: string }> = (d, ctx, i) => {
+  d.facilityTests.push({
+    id: nextId(d, "TST"), facilityId: i.facilityId, name: "Static firing", family: "rocket", standards: [], trialHours: 1, setupHours: 0,
+    signoffRoles: ["range_officer"], active: true, createdAt: ctx.now, updatedAt: ctx.now
+  });
+};
+const seedAudit: Command<{ firmId: string; facilityId: string; otherFacilityId: string }> = (d, ctx, i) => {
+  for (const scope of [{ firmId: i.firmId }, { facilityId: i.facilityId }, { facilityId: i.otherFacilityId }, {}]) {
+    appendAudit(d, ctx, "document.added", { kind: "document", id: "DOC-0001" }, {}, scope);
+  }
+};
+const COMMANDS_MORE = { ...COMMANDS_PLUS, seedTest, seedAudit };
+
+async function worldMore() {
+  const h = newHarness(COMMANDS_MORE);
+  const admin = await bootstrapAdmin(h);
+  const s = await h.dispatch("seedPeople", { platformOrgId: admin.orgId });
+  await h.dispatch("seedTest", { facilityId: s.facilityId });
+  await h.dispatch("seedAudit", { firmId: s.firmId, facilityId: s.facilityId, otherFacilityId: s.otherFacilityId });
+  const db = () => h.state()!.db as Db;
+  const actorOf = (abbr: Abbr) => ({ accountId: s.ids[abbr], orgId: abbr === "PA" || abbr === "MO" ? admin.orgId : abbr === "FA" ? s.firmId : s.facilityId });
+  return { h, admin, s, db, actorOf };
+}
+
+describe("matrix rows that are not capabilities (docs/plan.md 4.1), both ways", () => {
+  it("open firm registration evidence: platform admin and the firm's own firm admin, nobody else", async () => {
+    const { s, db, actorOf } = await worldMore();
+    for (const abbr of ALL_ABBRS) {
+      const expected = abbr === "PA" || abbr === "FA";
+      expect(canOpenRegistrationEvidence(db(), actorOf(abbr), s.firmId), `${abbr} on its own firm`).toBe(expected);
+    }
+    // a firm admin cannot open another firm's evidence; nobody signed out can open any
+    expect(canOpenRegistrationEvidence(db(), actorOf("FA"), s.otherFirmId)).toBe(false);
+    expect(canOpenRegistrationEvidence(db(), null, s.firmId)).toBe(false);
+  });
+
+  it("find facilities and read a facility page: every role can", async () => {
+    const { s, db, actorOf } = await worldMore();
+    for (const abbr of ALL_ABBRS) {
+      const page = facilityPage(db(), actorOf(abbr), s.facilityId);
+      expect(page.status, abbr).toBe("ok");
+      // only a firm admin is offered to start an application
+      expect(page.status === "ok" && page.canStartApplication, abbr).toBe(abbr === "FA");
+    }
+  });
+
+  it("view audit log: platform admin and MoD oversight see every entry; everyone else only their own organisation's scope", async () => {
+    const { s, db, actorOf } = await worldMore();
+    const scoped = db().audit.filter((e) => e.action === "document.added");
+    expect(scoped).toHaveLength(4);
+    for (const abbr of ALL_ABBRS) {
+      const seen = visibleAudit(db(), actorOf(abbr)).filter((e) => e.action === "document.added").map((e) => JSON.stringify(e.scope));
+      const expected = abbr === "PA" || abbr === "MO" ? scoped.map((e) => JSON.stringify(e.scope))
+        : abbr === "FA" ? [JSON.stringify({ firmId: s.firmId })] : [JSON.stringify({ facilityId: s.facilityId })];
+      expect(seen, abbr).toEqual(expected);
+    }
+    expect(visibleAudit(db(), null)).toEqual([]);
+  });
+});
+
+// ---- M2-16: an actor with the right role in a DIFFERENT organisation of the same kind ----
+// The sweep above uses actors with no standing at all. This one is the harder case: a facility owner or a firm admin
+// (who may use the command) reaching for another facility's or firm's records by id.
+describe("an owner or firm admin of another organisation cannot reach these records by id", () => {
+  it("every command that takes an id refuses, and the stored document does not change", async () => {
+    const h = newHarness(COMMANDS);
+    const admin = await bootstrapAdmin(h);
+    const a = await setupFacility(h, admin, { name: "Proof Range A", email: "owner-a@example.test" });
+    const staffA = await addStaff(h, "Operator A", "operator-a@example.test", ["operator"]);
+    const testA = await h.dispatch("saveTest", { name: "Static firing", family: "rocket", trialHours: 1, setupHours: 0, signoffRoles: ["range_officer"] });
+    const b = await setupFacility(h, admin, { name: "Proof Range B", email: "owner-b@example.test" });
+    const firmA = await setupFirm(h, admin, { name: "Alpha Defence", email: "firma@example.test" });
+    const docA = await h.dispatch("addFirmDocument", { type: "other", file: await fileInput("a.pdf") });
+    const productA = await h.dispatch("saveProduct", { name: "Product A", category: "Rocket", energetic: false });
+    const linkA = await h.dispatch("saveSchemeLink", { scheme: "idex", reference: "R-1" });
+    const firmB = await setupFirm(h, admin, { name: "Beta Systems", email: "firmb@example.test" });
+    const panA = h.state()!.db.firmDocuments.find((d) => d.firmId === firmA.firmId)!;
+
+    const attempts: { who: string; as: [string, string]; name: string; input: unknown }[] = [
+      { who: "owner of B", as: [b.ownerId, b.facilityId], name: "saveTest", input: { id: testA.testId, name: "Renamed", family: "rocket", trialHours: 1, setupHours: 0, signoffRoles: ["range_officer"] } },
+      { who: "owner of B", as: [b.ownerId, b.facilityId], name: "deactivateTest", input: { id: testA.testId } },
+      { who: "owner of B", as: [b.ownerId, b.facilityId], name: "grantRole", input: { membershipId: staffA.membershipId, role: "safety_officer" } },
+      { who: "owner of B", as: [b.ownerId, b.facilityId], name: "revokeRole", input: { membershipId: staffA.membershipId, role: "operator" } },
+      { who: "owner of B", as: [b.ownerId, b.facilityId], name: "decideVerification", input: { orgId: a.facilityId, decision: "reject", note: "no" } },
+      { who: "owner of B", as: [b.ownerId, b.facilityId], name: "confirmRoleGrant", input: { membershipId: staffA.membershipId, role: "operator", decision: "confirm" } },
+      { who: "owner of B", as: [b.ownerId, b.facilityId], name: "logFileAccess", input: { context: { kind: "registration_evidence", id: panA.id }, sha256: panA.file.sha256, action: "open" } },
+      { who: "firm admin of B", as: [firmB.accountId, firmB.firmId], name: "archiveFirmDocument", input: { id: docA.documentId } },
+      { who: "firm admin of B", as: [firmB.accountId, firmB.firmId], name: "saveProduct", input: { id: productA.productId, name: "Taken over", category: "Rocket", energetic: true } },
+      { who: "firm admin of B", as: [firmB.accountId, firmB.firmId], name: "saveSchemeLink", input: { id: linkA.schemeLinkId, scheme: "idex", reference: "R-2" } },
+      { who: "firm admin of B", as: [firmB.accountId, firmB.firmId], name: "decideVerification", input: { orgId: firmA.firmId, decision: "reject", note: "no" } },
+      { who: "firm admin of B", as: [firmB.accountId, firmB.firmId], name: "logFileAccess", input: { context: { kind: "registration_evidence", id: panA.id }, sha256: panA.file.sha256, action: "open" } }
+    ];
+    const dispatch = h.dispatch as unknown as (n: string, i: unknown) => Promise<unknown>;
+    const failures: string[] = [];
+    for (const at of attempts) {
+      h.as(at.as[0], at.as[1]);
+      const stored = JSON.stringify(h.state()!.db);
+      try {
+        await dispatch(at.name, at.input);
+        failures.push(`${at.who} ${at.name}: succeeded`);
+      } catch (e) {
+        const code = (e as { code?: string }).code;
+        if (code !== "forbidden" && code !== "not_found") failures.push(`${at.who} ${at.name}: threw ${code ?? String(e)}`);
+      }
+      if (JSON.stringify(h.state()!.db) !== stored) failures.push(`${at.who} ${at.name}: changed the database`);
+    }
+    expect(failures).toEqual([]);
   });
 });

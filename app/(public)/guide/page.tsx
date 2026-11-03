@@ -1,48 +1,38 @@
 "use client";
-// Walk-through guide (docs/plan.md 6.1, CEO-2). In this version it lists the twelve stages and who acts first.
-// Stages 1 and 2 are read from the data; the rest show "Not yet" until their screens exist (filled in M2-16 onwards).
-// It creates no data.
+// Walk-through guide (docs/plan.md 6.1, CEO-2). Twelve stages read from the data in this browser: Done, Next or Not yet,
+// who acts next (by role and registered name) and a link. Stages 1 to 6 are computed; 7 to 12 show "Not yet" until later
+// tasks compute them (lib/domain/views/guide.ts, LATER_STAGES). It creates no data and is readable signed out.
+import Link from "next/link";
 import { Head, LoadingScreen, Panel, Tag, usePageTitle } from "@/components/ui";
 import { useApp } from "@/lib/client/store";
-import { platformIsSetUp } from "@/lib/domain/views/session";
+import { guideStages } from "@/lib/domain/views/guide";
 
-const STAGES: { title: string; actor: string }[] = [
-  { title: "The platform is set up", actor: "Whoever sets up this browser, as the first platform admin" },
-  { title: "A MoD oversight account exists", actor: "A platform admin" },
-  { title: "A facility is registered and verified", actor: "A facility owner registers; a platform admin verifies" },
-  { title: "Staff and a confirmed range authority", actor: "The facility owner adds staff; a platform admin confirms the range authority" },
-  { title: "Tests and a published checklist", actor: "The facility owner" },
-  { title: "A firm is verified and has a product", actor: "A firm admin registers; a platform admin verifies" },
-  { title: "An application is submitted", actor: "The firm admin" },
-  { title: "A request is raised and answered", actor: "Facility staff ask; the firm answers" },
-  { title: "The application is approved", actor: "The facility owner or operator" },
-  { title: "A reserved window is published", actor: "The range authority" },
-  { title: "A trial record is sealed and verified", actor: "Range staff and the firm" },
-  { title: "MoD sees real demand", actor: "MoD oversight" }
-];
+const TAG = {
+  done: <Tag tone="ok">Done</Tag>,
+  next: <Tag tone="a">Next</Tag>,
+  not_yet: <Tag>Not yet</Tag>
+} as const;
 
 export default function GuidePage() {
   usePageTitle("Guide");
   const db = useApp((s) => s.db);
   if (!db) return <LoadingScreen />;
-  const done = [
-    platformIsSetUp(db),
-    db.memberships.some((m) => m.grants.some((g) => g.role === "mod_oversight" && g.status === "active"))
-  ];
-  const next = STAGES.findIndex((_, i) => !done[i]);
+  const stages = guideStages(db);
   return (
     <div className="stack doc">
-      <Head title="Walk-through guide" sub="The stages of a full trial, from set-up to a sealed record, and who acts first. Nothing here creates data." />
+      <Head title="Walk-through guide" sub="The stages of a full trial, from set-up to a sealed record, and who acts first. It is read from what has been set up in this browser. Nothing here creates data." />
       <Panel>
         <ol className="guide-list">
-          {STAGES.map((s, i) => (
-            <li key={s.title} className="li">
-              <span className="num mono" aria-hidden="true">{i + 1}</span>
+          {stages.map((s) => (
+            <li key={s.n} className="li">
+              <span className="num mono" aria-hidden="true">{s.n}</span>
               <div className="x">
                 <b>{s.title}</b>
-                <span>{s.actor}</span>
+                <span>{s.state === "done" ? "Done by: " : "Who acts: "}{s.actor}</span>
+                {s.detail ? <span className="small muted">{s.detail}</span> : null}
+                {s.link && s.state !== "not_yet" ? <Link href={s.link.href} className="small">{s.link.label}</Link> : null}
               </div>
-              {done[i] ? <Tag tone="ok">Done</Tag> : i === next ? <Tag tone="a">Next</Tag> : <Tag>Not yet</Tag>}
+              {TAG[s.state]}
             </li>
           ))}
         </ol>
