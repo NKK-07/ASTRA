@@ -236,8 +236,8 @@ export function ministryAggregates(db: Db, quarter: string, now: ISODateTime): M
     return { seq: b.seq, windowId: w.id, facility: orgName(db, w.facilityId), requestId: b.requestId, firm: req ? orgName(db, req.firmId) : "Unknown", action: b.action, reason: b.reason, by: b.by.name, at: b.at };
   })).sort((a, b) => a.at.localeCompare(b.at) || a.seq - b.seq);
 
-  // (5) sealed records
-  const sealedRecords = db.records.filter((r) => r.seal && inQuarter(r.seal.signedAt));
+  // (5) sealed records, in the quarter of the trial date (the placement's day at a proof range), not the day they were sealed
+  const sealedRecords = db.records.filter((r) => r.seal && inQuarter(r.date));
 
   // (6) verified proof ranges with no window this quarter
   const rangesWithoutWindow = proofRanges.filter((f) => !windows.some((w) => w.facilityId === f.id)).map((f) => ({ facilityId: f.id, facility: f.name }))

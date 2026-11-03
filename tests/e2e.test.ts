@@ -910,10 +910,10 @@ describe("T-092 steps 21 to 31: window, allocation, record, seal, verify, oversi
     expect(m.bumps.map((b) => [b.seq, b.action, b.reason, b.by, b.firm])).toEqual([
       [1, "bump", "Service trial needs day 1", "Authority One", "Beta Systems"], [2, "reinstate", "Day 1 stays free for both", "Authority One", "Beta Systems"]
     ]);
-    // sealed records are counted in the quarter they were sealed in: today, not the window's quarter
-    expect(m.sealed.total).toBe(0);
+    // sealed records are counted in the quarter of the trial date (the window's day), not the day they were sealed
+    expect(m.sealed).toEqual({ total: 1, byFacility: [{ label: "Proof Range A", count: 1 }] });
     const sealedIn = quarterLabel(istDate(db().records[0].seal!.signedAt));
-    expect(ministryAggregates(db(), sealedIn, "2026-11-03T05:00:00.000Z").sealed).toEqual({ total: 1, byFacility: [{ label: "Proof Range A", count: 1 }] });
+    if (sealedIn !== QUARTER) expect(ministryAggregates(db(), sealedIn, "2026-11-03T05:00:00.000Z").sealed.total).toBe(0);
     expect(m.rangesWithoutWindow).toEqual([]);
     // applications were submitted in the current quarter (Oct to Dec), not the window's
     const current = ministryAggregates(db(), "Q3 FY2026-27", "2026-11-03T05:00:00.000Z");
