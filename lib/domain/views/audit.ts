@@ -20,8 +20,30 @@ export function visibleAudit(db: Db, viewer: ActorRef | null | undefined): Audit
   if (!account || account.disabled || account.mustChangePasscode) return [];
   if (activeRoles(db, viewer.accountId, org.id).length === 0) return []; // a member whose roles were all revoked sees nothing
   if (org.kind === "firm") return db.audit.filter((e) => e.scope.firmId === org.id);
-  if (org.kind === "facility") return db.audit.filter((e) => e.scope.facilityId === org.id);
+  if (org.kind === "facility") {
+    const submitted = submittedSeqs(db);
+    return db.audit.filter((e) => e.scope.facilityId === org.id && !beforeSubmission(db, e, submitted));
+  }
   return [];
+}
+
+// Plan 4.4: a facility sees nothing about an application until it is submitted. Commands already write draft-time entries
+// with a firm scope only; this is the second lock, so a wrong scope can never show a draft to the facility.
+/** For each application that has been submitted, the sequence number of its "submitted" entry. */
+function submittedSeqs(db: Db): Map<string, number> {
+  const seqs = new Map<string, number>();
+  for (const e of db.audit) if (e.action === "application.submitted" && e.target.kind === "application" && !seqs.has(e.target.id)) seqs.set(e.target.id, e.seq);
+  return seqs;
+}
+
+/** True for an entry about an application that is still a draft (or was deleted as one) or that was written before it was submitted. */
+function beforeSubmission(db: Db, e: AuditEntry, submitted: Map<string, number>): boolean {
+  const appId = e.scope.applicationId ?? (e.target.kind === "application" ? e.target.id : undefined);
+  if (!appId) return false;
+  const app = db.applications.find((a) => a.id === appId);
+  if (!app || app.status === "draft") return true;
+  const at = submitted.get(appId);
+  return at !== undefined && e.seq < at;
 }
 
 export interface AuditRow {
