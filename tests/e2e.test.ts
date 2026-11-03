@@ -1,36 +1,62 @@
 // T-092 (docs/plan.md section 8) through the real dispatcher on fake-indexeddb and the real route handlers. Names are what the
-// tester types; none exist in code. Steps 1 to 12 are here (M1-16, M2-16); M3-11 and M4-12 append steps 13 to 31 at the marked line.
+// tester types; none exist in code. Steps 1 to 12 (M1-16, M2-16), 13 to 20 (M3-11) and 21 to 31 (M4-12) run in order on one database.
 // Step 3 is split: the first block asserts the empty platform layer step 3 starts from, and the M2 block publishes the line.
 import "fake-indexeddb/auto";
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST as allocatePOST } from "@/app/api/v1/allocate/route";
 import { GET as keyGET } from "@/app/api/v1/key/route";
+import { POST as sealPOST } from "@/app/api/v1/seal/route";
+import { POST as verifyPOST } from "@/app/api/v1/verify/route";
 import { createBackup, importBackup } from "@/lib/client/backup";
 import { getBytes, putBytes } from "@/lib/client/blobs";
 import { buildDefinitionBlob } from "@/lib/client/definition";
 import { openFileLogged } from "@/lib/client/files";
 import { __resetLoaderForTests, idbStorage } from "@/lib/client/idb";
+import { istDate } from "@/lib/core/dates";
+import { quarterLabel } from "@/lib/core/quarter";
 import { groupByStage, splitByApplicability } from "@/lib/core/checklist";
 import { fact, type ConditionFacts } from "@/lib/core/condition";
+import { rulings } from "@/lib/core/eligibility";
 import { verifyPasscode } from "@/lib/core/passcode";
 import { searchFacilities } from "@/lib/core/search";
+import { canonicalString, recordDigest, type Seal } from "@/lib/core/seal";
 import { sha256Hex } from "@/lib/core/sha256";
+import { buildSealedRecordFile, parseSealedRecordFile, sealedFileName, verdictCopy } from "@/lib/core/verdict";
 import { COMMANDS } from "@/lib/domain/commands";
+import type { LogFileAccessInput } from "@/lib/domain/commands/access";
 import type { LineDraftInput } from "@/lib/domain/commands/checklist";
+import { CHANGED_WHILE_SEALING_MESSAGE, SEALED_MESSAGE } from "@/lib/domain/commands/records";
+import { DUPLICATE_REQUEST_MESSAGE } from "@/lib/domain/commands/slots";
 import { activeRoles, can } from "@/lib/domain/permissions";
 import type { Db } from "@/lib/domain/types";
-import { validateDb } from "@/lib/domain/validateDb";
+import { DB_VALIDATOR_OPTS, validateDb } from "@/lib/domain/validateDb";
+import { accessLogView } from "@/lib/domain/views/accessLog";
 import { sealKeyNotice } from "@/lib/domain/views/admin";
-import { auditPage } from "@/lib/domain/views/audit";
+import { allocationRun, priorityLinesFor, recheck, ruleInput } from "@/lib/domain/views/allocation";
+import { applicationView, displayStatus } from "@/lib/domain/views/application";
+import { auditPage, visibleAudit } from "@/lib/domain/views/audit";
 import { definitionFileName, exportDefinition, mergedPublished, previewMerge, publishedVersions } from "@/lib/domain/views/checklist";
-import { directoryEntries, verifiedFacilities } from "@/lib/domain/views/directory";
+import { directoryEntries, facilityPage, verifiedFacilities } from "@/lib/domain/views/directory";
+import { facilityOverview } from "@/lib/domain/views/facility";
+import { firmOverview } from "@/lib/domain/views/firm";
 import { guideStages } from "@/lib/domain/views/guide";
-import { verificationSummary } from "@/lib/domain/views/registration";
-import { landingMode, resolveSession, signInGroups } from "@/lib/domain/views/session";
+import { applicationInbox } from "@/lib/domain/views/inbox";
+import { OWN_INITIATIVE, ministryAggregates, runStats } from "@/lib/domain/views/ministry";
 import { navFor } from "@/lib/domain/views/nav";
+import { queueView } from "@/lib/domain/views/queue";
+import { buildCanonical, recordPage } from "@/lib/domain/views/records";
+import { verificationSummary } from "@/lib/domain/views/registration";
+import { requestThreadView } from "@/lib/domain/views/requestThread";
+import { ruleInForce } from "@/lib/domain/views/rule";
+import { visibleSealedRecords } from "@/lib/domain/views/sealedRecords";
+import { landingMode, resolveSession, signInGroups } from "@/lib/domain/views/session";
+import { windowPage } from "@/lib/domain/views/windows";
+import { blockerLinks } from "@/lib/domain/views/workspace";
+import { verifyWithServer } from "@/lib/client/verifyClient";
 import { __resetKeysForTests } from "@/lib/server/keys";
-import { addStaff, facilityInput, fileInput, firmInput, newHarness, openAnotherTab, quickHash, uniqueDbName } from "./helpers";
+import { addStaff, chooseOwnPasscode, facilityInput, fileInput, firmInput, newHarness, openAnotherTab, quickHash, uniqueDbName } from "./helpers";
 
 const h = newHarness(COMMANDS);
 const db = (): Db => h.state()!.db;
@@ -39,7 +65,7 @@ const db = (): Db => h.state()!.db;
 async function checkInvariants(): Promise<void> {
   // strict: a field that is undefined (or a Date, Map, class instance) survives IndexedDB but not JSON, so it must fail here
   expect(JSON.parse(JSON.stringify(db()))).toStrictEqual(db());
-  expect(validateDb(db())).toEqual([]);
+  expect(validateDb(db(), DB_VALIDATOR_OPTS)).toEqual([]);
   const stored = await h.raw();
   expect(stored.data).toEqual(db());
   expect(stored.rev).toBe(h.state()!.rev);
@@ -439,17 +465,501 @@ describe("T-092 steps 3 to 12: organisations and definitions", () => {
     asOwner();
     await expect(h.dispatch("decideVerification", { orgId: "ORG-0002", decision: "verify", note: "self" })).rejects.toMatchObject({ code: "forbidden" });
 
-    // the guide is readable signed out and shows stages 1 to 6 done; stages 7 to 12 are filled in by M3-11 and M4-12
+    // the guide is readable signed out: stages 1 to 6 are done, stage 7 (an application) is next and the rest wait
     h.as(null);
     const stages = guideStages(db());
     expect(stages.slice(0, 6).map((s) => s.state)).toEqual(Array(6).fill("done"));
-    expect(stages.slice(6).map((s) => s.state)).toEqual(Array(6).fill("not_yet"));
+    expect(stages.slice(6).map((s) => s.state)).toEqual(["next", ...Array(5).fill("not_yet")]);
     await checkInvariants();
   });
 });
 
-// ===== STEPS 13 TO 31 GO BELOW THIS LINE (M3-11 adds 13 to 20, M4-12 adds 21 to 31). Use the module-level variables above
-// (owner, staff, firmAdmin, docs, largeFile) and the helpers asAdminOne/asAdminTwo/asOwner/asFirmAdmin. =====
+// ============================================================================================================================
+// Steps 13 to 20 (M3-11): application, requests, approval.
+// ============================================================================================================================
+const REQUEST_DUE = "2026-11-10"; // seven days after the fixed test clock
+let beta = { accountId: "", firmId: "" };                            // Firm Admin B, Beta Systems (ORG-0004)
+const asStaff = (accountId: string) => h.as(accountId, owner.facilityId);
+const firmWho = () => ({ accountId: firmAdmin.accountId, orgId: firmAdmin.firmId });
+const staffWho = (accountId: string) => ({ accountId, orgId: owner.facilityId });
+
+/** A person created by someone else signs in for the first time and has to choose a passcode (steps 15, 16, 21, 26). */
+async function firstSignIn(accountId: string, orgId: string): Promise<void> {
+  h.as(null);
+  expect(await h.dispatch("recordSignIn", { accountId, orgId })).toEqual({ mustChangePasscode: true });
+  await chooseOwnPasscode(h, accountId, orgId);
+}
+
+/** Opens a stored file the way the pages do: the check and the access event happen before the tab opens. */
+async function openAs(file: { sha256: string; name: string; mime: string }, context: LogFileAccessInput["context"]) {
+  const bytes = new TextEncoder().encode("%PDF-1.7 prototype file").buffer as ArrayBuffer;
+  const tab = { closed: false, close() { this.closed = true; }, location: { href: "" } };
+  return openFileLogged(file, context, (i) => h.dispatch("logFileAccess", i),
+    { open: () => tab, getBytes: async () => bytes, download: () => undefined, createObjectURL: () => "blob:file", revokeLater: () => undefined });
+}
+
+describe("T-092 steps 13 to 20: application, requests and approval", () => {
+  it("step 13: Firm Admin A finds Proof Range A by searching 'static', reads its page, and starts an application", async () => {
+    asFirmAdmin();
+    const hits = searchFacilities(directoryEntries(db()), "static");
+    expect(hits.map((f) => f.name)).toEqual(["Proof Range A"]);
+    const page = facilityPage(db(), firmWho(), "ORG-0002");
+    expect(page).toMatchObject({ status: "ok", preview: false, canStartApplication: true, facility: { name: "Proof Range A", tests: [{ id: "TST-0001", name: "Static firing", signoffs: ["Range officer", "Safety officer", "Firm representative"] }] } });
+    const facility = page.status === "ok" ? page.facility : null;
+    const shown = rulings({ facilityKind: "proof_range", facilityName: "Proof Range A", checklistVersion: publishedVersions(db(), "ORG-0002").facility, funded: true, testsKnown: true, excludedItems: facility?.excludedItems ?? "" });
+    expect(shown.map((r) => r.id)).toEqual(expect.arrayContaining(["charges", "slot", "capability"]));
+    expect(shown.find((r) => r.id === "slot")!.outcome).toBe("yes");
+    expect(shown.every((r) => !!r.source)).toBe(true);
+
+    const r = await h.dispatch("createDraft", { facilityId: "ORG-0002", productId: "PRD-0001", testIds: ["TST-0001"], schemeLinkId: "SCH-0001", energeticItem: true });
+    expect(r).toEqual({ applicationId: "APP-0001" });
+    expect(db().applications[0]).toMatchObject({ id: "APP-0001", status: "draft", firmId: "ORG-0003", facilityId: "ORG-0002", openedStages: ["apply"] });
+    // the draft is the firm's alone: the audit entry carries the firm scope only, and the facility's own audit view has none of it
+    const drafted = db().audit.at(-1)!;
+    expect(drafted).toMatchObject({ action: "application.drafted", scope: { firmId: "ORG-0003" } });
+    expect(drafted.scope.facilityId).toBeUndefined();
+    expect(visibleAudit(db(), staffWho(owner.accountId)).map((e) => e.action)).not.toContain("application.drafted");
+    await checkInvariants();
+  });
+
+  it("step 14: the workspace lists P-1, F-1 and F-2 as needed now and F-3 later; the submit bar lists what is missing; submit binds platform v1 and facility v1", async () => {
+    asFirmAdmin();
+    const view = () => applicationView(db(), firmWho(), "APP-0001")!;
+    expect(view().lines.neededNow.map((s) => [s.line.mergedKey, s.line.sourceLabel])).toEqual([
+      ["platform:P-1", "Platform default"], ["facility:F-1", "Proof Range A"], ["facility:F-2", "Proof Range A"]
+    ]);
+    expect(view().lines.later.flatMap((s) => s.lines.map((l) => l.line.mergedKey))).toEqual(["facility:F-3"]);
+    expect(blockerLinks(view()).map((b) => b.label)).toEqual(expect.arrayContaining(["Trial plan", "Sanction letter"]));
+    await expect(h.dispatch("submitApplication", { applicationId: "APP-0001" })).rejects.toMatchObject({ code: "invalid", message: expect.stringContaining("still needed") });
+
+    await h.dispatch("respondToLine", { applicationId: "APP-0001", mergedKey: "platform:P-1", declaration: true });
+    await h.dispatch("respondToLine", { applicationId: "APP-0001", mergedKey: "facility:F-1", addFiles: [{ file: await fileInput("trial-plan.pdf", "trial plan bytes") }] });
+    await h.dispatch("respondToLine", { applicationId: "APP-0001", mergedKey: "facility:F-2", addFiles: [{ fromDocId: docs.sanction }] });
+    expect(view().blockers).toEqual([]);
+    await h.dispatch("submitApplication", { applicationId: "APP-0001" });
+
+    const app = db().applications[0];
+    expect(app).toMatchObject({ status: "submitted", bound: { versions: { platform: 1, owner: 0, facility: 1 } }, firmSnapshot: { name: "Alpha Defence Pvt Ltd" }, productSnapshot: { name: "Rocket motor demonstrator" } });
+    expect(app.responses["facility:F-2"].files[0]).toMatchObject({ fromDocId: docs.sanction, file: { name: "sanction-letter.pdf" } });
+    expect(db().audit.at(-1)).toMatchObject({ action: "application.submitted", scope: { firmId: "ORG-0003", facilityId: "ORG-0002", applicationId: "APP-0001" } });
+    // the second product never reaches the facility
+    expect(JSON.stringify(app.productSnapshot)).not.toContain("Ground sensor");
+    await checkInvariants();
+  });
+
+  it("step 15: Safety One signs in for the first time, sees APP-0001 as new, and asks for the propellant MSDS (safety officers only)", async () => {
+    await firstSignIn(staff.safety, owner.facilityId);
+    const inbox = applicationInbox(db(), staffWho(staff.safety))!;
+    expect(inbox.rows.map((r) => [r.id, r.status])).toEqual([["APP-0001", "submitted"]]);
+
+    const r = await h.dispatch("raiseRequest", { applicationId: "APP-0001", what: "MSDS for the propellant", why: "Range safety review", dueDate: REQUEST_DUE, responseType: "file", required: true, visibleToRoles: ["safety_officer"] });
+    expect(r).toEqual({ requestId: "REQ-0001" });
+    expect(db().applications[0].status).toBe("under_review");
+    expect(db().docRequests[0]).toMatchObject({ id: "REQ-0001", status: "open", required: true, visibleToRoles: ["safety_officer"], raisedBy: { name: "Safety One" } });
+    expect(db().audit.at(-1)).toMatchObject({ action: "request.raised", actor: { name: "Safety One" }, scope: { applicationId: "APP-0001" } });
+    await checkInvariants();
+  });
+
+  it("step 16: Operator One asks for the item's mass; both requests are open and the firm sees 'Action needed'", async () => {
+    await firstSignIn(staff.operator, owner.facilityId);
+    const r = await h.dispatch("raiseRequest", { applicationId: "APP-0001", what: "Confirm the item's mass in kg", why: "For the load calculation", dueDate: REQUEST_DUE, responseType: "text", required: false });
+    expect(r).toEqual({ requestId: "REQ-0002" });
+    expect(db().docRequests.map((q) => [q.id, q.status])).toEqual([["REQ-0001", "open"], ["REQ-0002", "open"]]);
+    asFirmAdmin();
+    expect(displayStatus(db(), db().applications[0])).toBe("awaiting_firm");
+    expect(firmOverview(db(), firmWho(), "2026-11-03")!.waiting).toEqual([{ key: "open-requests", label: "Requests from facilities to answer", count: 2, href: "/applications" }]);
+    expect(applicationInbox(db(), firmWho())!.rows[0]).toMatchObject({ id: "APP-0001", status: "awaiting_firm", openRequests: 2 });
+    expect(guideStages(db())[7]).toMatchObject({ state: "next", actor: "Firm admin Firm Admin A of Alpha Defence Pvt Ltd" });
+    await checkInvariants();
+  });
+
+  it("step 17: Firm Admin A answers REQ-0001 with an MSDS file", async () => {
+    asFirmAdmin();
+    await h.dispatch("respondToRequest", { requestId: "REQ-0001", files: [{ file: await fileInput("msds.pdf", "msds bytes") }] });
+    expect(db().docRequests[0]).toMatchObject({ status: "supplied" });
+    expect(db().docRequests[0].thread.map((m) => m.kind)).toEqual(["raise", "response"]);
+    expect(db().audit.at(-1)).toMatchObject({ action: "request.responded", actor: { name: "Firm Admin A" } });
+    // Safety One, who raised it, now has a reply to check; the operator does not (the reply is for safety officers only)
+    expect(facilityOverview(db(), staffWho(staff.safety))!.waiting.map((w) => w.key)).toContain("replies");
+    const operatorSees = requestThreadView(db(), staffWho(staff.operator), "APP-0001", "REQ-0001", "2026-11-03")!;
+    expect(operatorSees.messages.find((m) => m.kind === "response")).toMatchObject({ restricted: true, files: [], text: "" });
+    expect(operatorSees.restrictedReason).toBe("Restricted to: Safety officer");
+    await checkInvariants();
+  });
+
+  it("step 18: Safety One opens the MSDS file; the open is logged as ACX-0002 with the role and what the file is", async () => {
+    const file = db().docRequests[0].thread[1].files[0].file;
+    // the operator cannot open it: nothing is logged for the refusal
+    asStaff(staff.operator);
+    const refused = await openAs(file, { kind: "document_request", id: "REQ-0001" });
+    expect(refused.status).not.toBe("opened");
+    expect(db().accessLog).toHaveLength(1);
+
+    asStaff(staff.safety);
+    const r = await openAs(file, { kind: "document_request", id: "REQ-0001" });
+    expect(r.status).toBe("opened");
+    expect(db().accessLog.at(-1)).toMatchObject({ id: "ACX-0002", viewerKind: "facility_staff", firmId: "ORG-0003", viewer: { name: "Safety One", roles: ["safety_officer"] }, file: { name: "msds.pdf" }, context: { kind: "document_request", id: "REQ-0001" }, action: "open" });
+    await checkInvariants();
+  });
+
+  it("step 19: Operator One skips REQ-0002 with a reason and approves APP-0001, which opens the before-trial lines", async () => {
+    asStaff(staff.operator);
+    await h.dispatch("waiveRequest", { requestId: "REQ-0002", reason: "Mass is in the trial plan" });
+    expect(db().docRequests[1]).toMatchObject({ status: "waived" });
+    // the member of the applicant firm cannot decide; the facility's operator can
+    await h.dispatch("approveApplication", { applicationId: "APP-0001" });
+    expect(db().applications[0]).toMatchObject({ status: "approved", openedStages: expect.arrayContaining(["apply", "after_approval", "before_trial"]), decision: { kind: "approved", by: { name: "Operator One" } } });
+    expect(db().audit.slice(-2).map((e) => e.action)).toEqual(["request.waived", "application.approved"]);
+    expect(guideStages(db()).slice(6, 9).map((s) => s.state)).toEqual(["done", "done", "done"]);
+    await checkInvariants();
+  });
+
+  it("step 20: Firm Admin A now needs F-3 and uploads the MSDS again for it; the access log names Admin Two and Safety One; the second product never reaches the facility", async () => {
+    asFirmAdmin();
+    const view = () => applicationView(db(), firmWho(), "APP-0001")!;
+    expect(view().lines.neededNow.map((s) => s.line.mergedKey)).toContain("facility:F-3");
+    // the step 17 file is a request reply, not a profile document: F-3 stays unanswered until it is uploaded here
+    expect(view().lines.neededNow.find((s) => s.line.mergedKey === "facility:F-3")!.status).toBe("missing");
+    await h.dispatch("respondToLine", { applicationId: "APP-0001", mergedKey: "facility:F-3", addFiles: [{ file: await fileInput("msds-f3.pdf", "msds bytes for f3") }] });
+    expect(view().lines.neededNow.find((s) => s.line.mergedKey === "facility:F-3")!.status).toBe("satisfied");
+
+    const log = accessLogView(db(), firmWho())!;
+    expect(log.total).toBe(2);
+    const rows = log.days.flatMap((d) => d.rows);
+    expect(rows.map((r) => [r.who, r.roles, r.file])).toEqual(expect.arrayContaining([["Admin Two", "Platform admin", "pan-copy.pdf"], ["Safety One", "Safety officer", "msds.pdf"]]));
+    // Firm Admin A's own opening of its own file is never logged
+    expect(db().accessLog.every((e) => e.firmId === "ORG-0003")).toBe(true);
+    expect(JSON.stringify(visibleAudit(db(), staffWho(staff.operator)))).not.toContain("Ground sensor");
+    await checkInvariants();
+  });
+});
+
+// ============================================================================================================================
+// Steps 21 to 31 (M4-12): window, queue privacy, allocation, record, seal, verify, oversight, backup.
+// Sealing, verifying and allocating go through the real route handlers, with a real (non-development) SEAL_SECRET.
+// ============================================================================================================================
+const post = (path: string, body: unknown) =>
+  new Request(`http://localhost/api/v1/${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+/** The /api/v1/verify route handler standing in for fetch, as the record page and /verify call it. */
+const viaVerifyRoute = (async (_url: string, init?: RequestInit) => verifyPOST(post("verify", JSON.parse(String(init!.body))))) as unknown as typeof fetch;
+const WINDOW_INPUT = { startDate: "2027-01-12", dayCount: 3, dayHours: 8, closesOn: "2027-01-05" };
+const QUARTER = "Q4 FY2026-27";
+let sealedText = "";                                                   // the downloaded sealed-record file of step 28
+
+/** Runs the allocation as the Allocation tab does: the inputs come from the stored data, the command stores the run. */
+async function runAllocation(windowId: string): Promise<number> {
+  const run = allocationRun(db(), db().windows.find((w) => w.id === windowId)!)!;
+  const r = await h.dispatch("addProposal", { windowId, inputs: run.inputs, excluded: run.excluded });
+  return r.proposalNo;
+}
+
+describe("T-092 steps 21 to 31: window, allocation, record, seal, verify, oversight, backup", () => {
+  beforeAll(() => {
+    vi.unstubAllEnvs();
+    __resetKeysForTests();
+    vi.stubEnv("SEAL_SECRET", "end-to-end-secret-that-is-longer-than-thirty-two-characters");
+    vi.stubEnv("SEAL_KEY_VALID_FROM", "2020-01-01T00:00:00Z");
+    vi.stubEnv("VERCEL_ENV", "");
+    vi.stubEnv("SEAL_KEY_REGISTRY", "");
+    vi.spyOn(console, "log").mockImplementation(() => {});
+  });
+  afterAll(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); __resetKeysForTests(); });
+
+  it("step 21: Authority One raises the funded weight to 35 (rule v2), creates a three-day window in the next quarter and opens it", async () => {
+    await firstSignIn(staff.authority, owner.facilityId);
+    const before = ruleInForce(db(), "ORG-0002")!;
+    expect(before).toMatchObject({ version: 1, weights: { funded: 20 }, note: "AstraTest defaults, not SOP" });
+    const saved = await h.dispatch("saveRuleVersion", { weights: { ...before.weights, funded: 35 }, perFirmCap: before.perFirmCap, batching: before.batching, note: "Funded projects first" });
+    expect(saved).toEqual({ version: 2 });
+    expect(ruleInForce(db(), "ORG-0002")).toMatchObject({ version: 2, weights: { funded: 35 } });
+
+    const w = await h.dispatch("createWindow", WINDOW_INPUT);
+    expect(w).toEqual({ windowId: "WIN-0001" });
+    await h.dispatch("openWindow", { windowId: "WIN-0001" });
+    expect(db().windows[0]).toMatchObject({ id: "WIN-0001", quarter: QUARTER, days: ["2027-01-12", "2027-01-13", "2027-01-14"], dayHours: 8, status: "open" });
+    expect(db().audit.filter((e) => ["rule.versioned", "window.created", "window.opened"].includes(e.action)).map((e) => e.action)).toEqual(["rule.versioned", "window.created", "window.opened"]);
+    await checkInvariants();
+  });
+
+  it("step 22: Firm Admin A sees 'Rule v2' on the window and asks for a slot with the milestone schedule; a second request for the same test is refused", async () => {
+    asFirmAdmin();
+    const page = windowPage(db(), firmWho(), "WIN-0001", "2026-11-03")!;
+    expect(page).toMatchObject({ viewer: "firm", ruleVersion: 2 });
+    const r = await h.dispatch("requestSlot", { windowId: "WIN-0001", applicationId: "APP-0001", testId: "TST-0001", calibre: "122 mm", milestone: { evidence: { fromDocId: docs.milestone } } });
+    expect(r).toEqual({ requestId: "SLR-0001" });
+    expect(db().slotRequests[0]).toMatchObject({ firmId: "ORG-0003", calibre: "122 mm", milestone: { claimed: true, status: "pending", evidence: { fromDocId: "DOC-0004" } } });
+    await expect(h.dispatch("requestSlot", { windowId: "WIN-0001", applicationId: "APP-0001", testId: "TST-0001", calibre: "122 mm" })).rejects.toMatchObject({ code: "conflict", message: DUPLICATE_REQUEST_MESSAGE });
+    const lines = priorityLinesFor(db(), "APP-0001", db().windows[0], ruleInForce(db(), "ORG-0002")!, true).map((l) => l.text).join(" | ");
+    expect(lines).toContain("Milestone: pending review, 0 points until accepted (40 if accepted)");
+    expect(lines).toContain("First time at this facility: yes (+10)");
+    expect(lines).toContain("Funded scheme: iDEX (+35)");
+    expect(db().audit.at(-1)).toMatchObject({ action: "slot.requested", actor: { name: "Firm Admin A" } });
+    await checkInvariants();
+  });
+
+  it("step 23: Beta Systems applies and asks for a slot; Alpha sees Beta as a pseudonym, the range authority sees both names, and Alpha's audit has no Beta entry", async () => {
+    // Beta registers in a new tab, Admin Two verifies, Beta adds a product and applies on its own initiative (no sanction line)
+    h.as(null);
+    beta = await h.dispatch("registerFirm", await firmInput({ name: "Beta Systems", email: "firmb@example.test" }));
+    expect(beta).toEqual({ accountId: "ACC-0010", firmId: "ORG-0004" });
+    asAdminTwo();
+    await h.dispatch("decideVerification", { orgId: beta.firmId, decision: "verify", note: "Registration documents checked by a person; no registry lookup" });
+    h.as(beta.accountId, beta.firmId);
+    const product = await h.dispatch("saveProduct", { name: "Rocket body", category: "Rocket", energetic: false });
+    const draft = await h.dispatch("createDraft", { facilityId: "ORG-0002", productId: product.productId, testIds: ["TST-0001"], schemeLinkId: null, energeticItem: false });
+    expect(draft).toEqual({ applicationId: "APP-0002" });
+    await h.dispatch("respondToLine", { applicationId: "APP-0002", mergedKey: "platform:P-1", declaration: true });
+    await h.dispatch("respondToLine", { applicationId: "APP-0002", mergedKey: "facility:F-1", addFiles: [{ file: await fileInput("beta-trial-plan.pdf", "beta trial plan") }] });
+    await h.dispatch("submitApplication", { applicationId: "APP-0002" });
+    asStaff(staff.operator);
+    await h.dispatch("approveApplication", { applicationId: "APP-0002" });
+    h.as(beta.accountId, beta.firmId);
+    expect(await h.dispatch("requestSlot", { windowId: "WIN-0001", applicationId: "APP-0002", testId: "TST-0001", calibre: "122 mm" })).toEqual({ requestId: "SLR-0002" });
+
+    // Alpha's view of the queue
+    const alpha = queueView(db(), firmWho(), "WIN-0001")!;
+    expect(alpha).toMatchObject({ mode: "provisional", pseudonymised: true });
+    const own = alpha.rows.find((r) => r.own)!;
+    const other = alpha.rows.find((r) => !r.own)!;
+    expect(own).toMatchObject({ who: "You", what: "Rocket motor demonstrator · Static firing · 122 mm" });
+    expect(other).toMatchObject({ who: "Firm 2", what: "rocket · 122 mm" });
+    expect(other.requestId).toBeUndefined();
+    expect(other.priority.total).toBeGreaterThan(0);
+    expect(own.priority.total).toBeGreaterThan(other.priority.total);
+    expect(JSON.stringify(alpha)).not.toContain("Beta");
+    expect(JSON.stringify(alpha)).not.toContain("Rocket body");
+    // Beta's view mirrors it
+    const betaView = queueView(db(), { accountId: beta.accountId, orgId: beta.firmId }, "WIN-0001")!;
+    expect(betaView.rows.find((r) => !r.own)).toMatchObject({ who: "Firm 1" });
+    expect(JSON.stringify(betaView)).not.toContain("Alpha");
+    // Authority One sees both names
+    const staffView = queueView(db(), staffWho(staff.authority), "WIN-0001")!;
+    expect(staffView.rows.map((r) => r.who).sort()).toEqual(["Alpha Defence Pvt Ltd", "Beta Systems"]);
+    // Alpha's audit has no Beta entry
+    const betaEntries = db().audit.filter((e) => e.scope.firmId === beta.firmId);
+    expect(betaEntries.length).toBeGreaterThan(0);
+    const alphaIds = new Set(visibleAudit(db(), firmWho()).map((e) => e.seq));
+    expect(betaEntries.some((e) => alphaIds.has(e.seq))).toBe(false);
+    expect(JSON.stringify(visibleAudit(db(), firmWho()))).not.toContain("Beta");
+    await checkInvariants();
+  });
+
+  it("step 24: Authority One reviews the milestone, closes the window, runs the allocation (route handler agrees), bumps and reinstates SLR-0002, re-checks and publishes", async () => {
+    // opening the evidence is logged (ACX-0003), then the milestone is accepted
+    asStaff(staff.authority);
+    const evidence = db().slotRequests[0].milestone.evidence!.file;
+    expect((await openAs(evidence, { kind: "slot_milestone", id: "SLR-0001" })).status).toBe("opened");
+    expect(db().accessLog.at(-1)).toMatchObject({ id: "ACX-0003", viewer: { name: "Authority One" }, context: { kind: "slot_milestone", id: "SLR-0001" } });
+    await h.dispatch("reviewMilestone", { requestId: "SLR-0001", accept: true });
+    await h.dispatch("closeWindow", { windowId: "WIN-0001" });
+
+    // run 1; the route handler computes the same schedule from the same inputs
+    expect(await runAllocation("WIN-0001")).toBe(1);
+    const run1 = db().windows[0].proposals[0];
+    expect(run1).toMatchObject({ no: 1, ruleVersion: 2, excluded: [] });
+    expect(run1.result.placements.map((p) => [p.requestId, p.day])).toEqual([["SLR-0001", 0], ["SLR-0002", 0]]);
+    const viaRoute = await allocatePOST(post("allocate", { window: { days: db().windows[0].days, dayHours: 8 }, requests: run1.inputs, rule: ruleInput(ruleInForce(db(), "ORG-0002")!), asOf: run1.asOf, excluded: run1.excluded }));
+    expect(viaRoute.status).toBe(200);
+    expect(await viaRoute.json()).toStrictEqual(JSON.parse(JSON.stringify(run1.result)));
+    expect(runStats(run1).setupHoursSaved).toBe(2);
+
+    // bump SLR-0002, re-run: still bumped and in the history
+    await h.dispatch("bump", { requestId: "SLR-0002", reason: "Service trial needs day 1" });
+    expect(await runAllocation("WIN-0001")).toBe(2);
+    expect(db().windows[0].proposals[1].excluded).toEqual(["SLR-0002"]);
+    expect(db().windows[0].proposals[1].result.placements.map((p) => p.requestId)).toEqual(["SLR-0001"]);
+    expect(db().windows[0].bumps).toMatchObject([{ seq: 1, requestId: "SLR-0002", action: "bump", reason: "Service trial needs day 1", by: { name: "Authority One" } }]);
+    // a reinstatement needs a reason, and a run older than it cannot be published
+    await expect(h.dispatch("reinstate", { requestId: "SLR-0002", reason: "" })).rejects.toMatchObject({ code: "invalid" });
+    await h.dispatch("reinstate", { requestId: "SLR-0002", reason: "Day 1 stays free for both" });
+    await expect(h.dispatch("publishWindow", { windowId: "WIN-0001" })).rejects.toMatchObject({ code: "conflict", message: expect.stringContaining("Out of date") });
+    expect(await runAllocation("WIN-0001")).toBe(3);
+    expect(db().windows[0].bumps.map((b) => [b.seq, b.action])).toEqual([[1, "bump"], [2, "reinstate"]]);
+    expect(db().windows[0].proposals.map((p) => [p.no, p.ruleVersion])).toEqual([[1, 2], [2, 2], [3, 2]]);
+    await h.dispatch("publishWindow", { windowId: "WIN-0001" });
+    expect(db().windows[0]).toMatchObject({ status: "published", publishedProposalNo: 3, publishedBy: { name: "Authority One" } });
+    // after publishing, nothing changes the window
+    await expect(h.dispatch("closeWindow", { windowId: "WIN-0001" })).rejects.toMatchObject({ code: "not_allowed_in_state" });
+    await expect(h.dispatch("bump", { requestId: "SLR-0001", reason: "Too late to change" })).rejects.toMatchObject({ code: "not_allowed_in_state" });
+
+    const check = recheck(db(), db().windows[0], db().windows[0].proposals[2]);
+    expect(check).toMatchObject({ matches: true, ruleVersion: 2, message: "Matches the published rule v2" });
+    expect(guideStages(db())[9]).toMatchObject({ state: "done", actor: "Range authority Authority One of Proof Range A" });
+    expect(guideStages(db())[10]).toMatchObject({ state: "next", actor: "Operator One, Range Officer One or Owner One of Proof Range A" });
+    expect(db().audit.filter((e) => e.scope.windowId === "WIN-0001").map((e) => e.action)).toEqual([
+      "window.created", "window.opened", "slot.requested", "slot.requested", "slot.milestone_reviewed", "window.closed", "allocation.proposed",
+      "allocation.bumped", "allocation.proposed", "allocation.reinstated", "allocation.proposed", "window.published"
+    ]);
+    await checkInvariants();
+  });
+
+  it("step 25: Firm Admin A reads the confirmation on the window page", () => {
+    asFirmAdmin();
+    const queue = queueView(db(), firmWho(), "WIN-0001")!;
+    expect(queue.mode).toBe("final");
+    expect(queue.confirmations).toHaveLength(1);
+    expect(queue.confirmations[0].text).toMatch(/^Confirmed on 12 Jan 2027: Static firing, batch A\. /);
+    expect(queue.rows.find((r) => r.own)).toMatchObject({ who: "You", status: "Day 1 (12 Jan 2027) · batch A" });
+    expect(queue.rows.find((r) => !r.own)).toMatchObject({ who: "Firm 2", status: "Day 1 (12 Jan 2027) · batch A" });
+  });
+
+  it("step 26: Range Officer One opens the record from the placement, adds files, enters the result and signs; Firm Admin A adds a file; there is no 'Sign as Safety officer' for this account", async () => {
+    await firstSignIn(staff.rangeOfficer, owner.facilityId);
+    const ro = staffWho(staff.rangeOfficer);
+    // a record needs the before-trial lines to be answered, which step 20 did
+    const r = await h.dispatch("createRecord", { applicationId: "APP-0001", testId: "TST-0001", slotRequestId: "SLR-0001" });
+    expect(r).toEqual({ recordId: "REC-0001" });
+    expect(db().records[0]).toMatchObject({ id: "REC-0001", date: "2027-01-12", windowId: "WIN-0001", requiredSignoffs: ["range_officer", "safety_officer", "firm_representative"], names: { firm: "Alpha Defence Pvt Ltd", facility: "Proof Range A", product: "Rocket motor demonstrator", test: "Static firing" } });
+    expect(db().applications[0].openedStages).toContain("after_trial");
+
+    await h.dispatch("addRecordFiles", { recordId: "REC-0001", files: [{ file: await fileInput("thrust-curve.csv", "thrust curve data", { mime: "text/csv" }), kind: "Instrument data" }] });
+    await h.dispatch("addRecordFiles", { recordId: "REC-0001", files: [{ file: await fileInput("burn-photo.png", "burn photo", { mime: "image/png" }), kind: "Photo" }] });
+    asFirmAdmin();
+    await h.dispatch("addRecordFiles", { recordId: "REC-0001", files: [{ file: await fileInput("firm-notes.pdf", "firm notes"), kind: "Report" }] });
+    expect(db().records[0].files.map((f) => [f.file.name, f.side])).toEqual([["thrust-curve.csv", "facility"], ["burn-photo.png", "facility"], ["firm-notes.pdf", "firm"]]);
+
+    h.as(ro.accountId, ro.orgId);
+    await h.dispatch("enterResult", { recordId: "REC-0001", outcome: "passed", remarks: "Full burn, thrust curve recorded" });
+    const page = () => recordPage(db(), ro, "REC-0001", "2026-11-03")!;
+    expect(page().dateInFuture).toBe(true); // "Trial date 12 Jan 2027 is in the future."
+    expect(page().signoffs.map((s) => [s.role, s.canSign])).toEqual([["range_officer", true], ["safety_officer", false], ["firm_representative", false]]);
+    await expect(h.dispatch("signRecord", { recordId: "REC-0001", role: "safety_officer" })).rejects.toMatchObject({ code: "forbidden" });
+    await h.dispatch("signRecord", { recordId: "REC-0001", role: "range_officer" });
+    expect(db().records[0].signoffs).toMatchObject([{ role: "range_officer", name: "Range Officer One" }]);
+    expect(db().audit.filter((e) => e.target.id === "REC-0001").map((e) => e.action)).toEqual(["record.created", "record.files_added", "record.files_added", "record.files_added", "record.result_entered", "record.signed"]);
+    await checkInvariants();
+  });
+
+  it("step 27: Safety One signs as safety officer and Firm Admin A as firm representative", async () => {
+    asStaff(staff.safety);
+    expect(facilityOverview(db(), staffWho(staff.safety))!.waiting.find((w) => w.key === "records-to-sign")).toMatchObject({ count: 1, href: "/records" });
+    await h.dispatch("signRecord", { recordId: "REC-0001", role: "safety_officer" });
+    asFirmAdmin();
+    expect(firmOverview(db(), firmWho(), "2026-11-03")!.waiting).toEqual([{ key: "records-to-sign", label: "Trial records waiting for your signature", count: 1, href: "/records" }]);
+    await h.dispatch("signRecord", { recordId: "REC-0001", role: "firm_representative" });
+    expect(db().records[0].signoffs.map((s) => [s.role, s.name])).toEqual([["range_officer", "Range Officer One"], ["safety_officer", "Safety One"], ["firm_representative", "Firm Admin A"]]);
+    expect(firmOverview(db(), firmWho(), "2026-11-03")!.waiting).toEqual([]);
+    expect(recordPage(db(), staffWho(staff.operator), "REC-0001", "2026-11-03")).toMatchObject({ readyToSeal: true, canSeal: true });
+    expect(guideStages(db())[10]).toMatchObject({ state: "next", detail: "REC-0001 is ready to seal.", link: { href: "/records/REC-0001" } });
+    await checkInvariants();
+  });
+
+  it("step 28: Operator One seals through the sealing route; verification says Valid and a tampered copy says Tampered; the application is completed", async () => {
+    asStaff(staff.operator);
+    const canonical = buildCanonical(db().records[0], db().meta.instanceId);
+    // a canonical string that is not the stored record's (it changed while it was being sealed) is refused and nothing is sealed
+    const res = await sealPOST(post("seal", { record: canonical }));
+    expect(res.status).toBe(200);
+    const seal = (await res.json()) as Seal;
+    expect(seal).toMatchObject({ alg: "Ed25519", payloadVersion: 2, instanceId: db().meta.instanceId, dev: false });
+    expect(seal.digest).toBe(await recordDigest(canonical));
+    await expect(h.dispatch("sealRecord", { recordId: "REC-0001", canonical: canonicalString({ ...canonical, date: "2027-01-13" }), seal })).rejects.toMatchObject({ code: "conflict", message: CHANGED_WHILE_SEALING_MESSAGE });
+    expect(db().records[0].seal).toBeUndefined();
+    await h.dispatch("sealRecord", { recordId: "REC-0001", canonical: canonicalString(canonical), seal });
+    expect(db().records[0].seal).toMatchObject({ digest: seal.digest, keyId: seal.keyId });
+    expect(db().applications[0].status).toBe("completed");
+    await expect(h.dispatch("addRecordFiles", { recordId: "REC-0001", files: [{ file: await fileInput("late.pdf"), kind: "Report" }] })).rejects.toMatchObject({ message: SEALED_MESSAGE });
+
+    const verified = await verifyWithServer({ record: canonical, seal }, viaVerifyRoute);
+    expect(verified).toMatchObject({ kind: "verdict", result: { status: "valid" } });
+    await h.dispatch("recordVerification", { recordId: "REC-0001", status: "valid" });
+    // a copy with one character of a file name changed is Tampered
+    const tampered = { ...canonical, files: canonical.files.map((f, i) => (i === 0 ? { ...f, name: `x${f.name.slice(1)}` } : f)) };
+    const bad = await verifyWithServer({ record: tampered, seal }, viaVerifyRoute);
+    expect(bad).toMatchObject({ kind: "verdict", result: { status: "tampered" } });
+    expect(verdictCopy("valid", db().meta.instanceId).word).toBe("Valid");
+
+    sealedText = JSON.stringify(buildSealedRecordFile(canonical, seal), null, 2);
+    expect(sealedFileName("REC-0001", db().meta.instanceId)).toMatch(/^REC-0001-[0-9a-f]{8}-sealed\.json$/);
+    expect(db().audit.filter((e) => e.target.id === "REC-0001" || e.action === "application.completed").slice(-3).map((e) => e.action)).toEqual(["record.sealed", "application.completed", "record.verified"]);
+    expect(db().records[0].verifications).toMatchObject([{ status: "valid", by: { name: "Operator One" } }]);
+    await checkInvariants();
+  });
+
+  it("step 29: signed out, the downloaded file verifies as Valid with its contents shown, and a one-character edit says Tampered", async () => {
+    h.as(null);
+    const parsed = parseSealedRecordFile(sealedText);
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const outcome = await verifyWithServer(parsed.file, viaVerifyRoute);
+    expect(outcome).toMatchObject({ kind: "verdict", result: { status: "valid" } });
+    expect(parsed.file.record).toMatchObject({ id: "REC-0001", names: { firm: "Alpha Defence Pvt Ltd", facility: "Proof Range A" }, result: { outcome: "passed" }, acceptanceCriterion: "Thrust curve recorded for full burn" });
+    expect(parsed.file.record.signoffs.map((s) => s.role)).toEqual(["range_officer", "safety_officer", "firm_representative"]);
+    expect(parsed.file.record.files).toHaveLength(3);
+
+    const edited = JSON.parse(sealedText.replace("thrust-curve.csv", "xhrust-curve.csv"));
+    const reparsed = parseSealedRecordFile(JSON.stringify(edited));
+    expect(reparsed.ok).toBe(true);
+    if (reparsed.ok) expect(await verifyWithServer(reparsed.file, viaVerifyRoute)).toMatchObject({ result: { status: "tampered" } });
+    expect(parseSealedRecordFile("not json")).toMatchObject({ ok: false, error: "This file is damaged or is not JSON." });
+    // signed in, the list on /verify offers the record to the facility and the firm and to nobody else
+    expect(visibleSealedRecords(db(), staffWho(staff.safety)).map((r) => r.id)).toEqual(["REC-0001"]);
+    expect(visibleSealedRecords(db(), { accountId: beta.accountId, orgId: beta.firmId })).toEqual([]);
+    expect(visibleSealedRecords(db(), null)).toEqual([]);
+  });
+
+  it("step 30: Oversight One reads the quarter's figures, sees names in the window, and the guide shows all twelve stages done", async () => {
+    const oversight = { accountId: obs.accountId, orgId: admin.orgId };
+    h.as(oversight.accountId, oversight.orgId);
+    const m = ministryAggregates(db(), QUARTER, "2026-11-03T05:00:00.000Z");
+    expect(m.hasProofRange).toBe(true);
+    expect(m.demand.rows).toMatchObject([{ facility: "Proof Range A", windows: 1, requests: 2, allocation: "published", placed: 2, waitlisted: 0, unmet: 0, setupHoursSaved: 2 }]);
+    expect(m.slotRequestTotal).toBe(2);
+    expect(m.requestsByScheme).toEqual(expect.arrayContaining([{ label: "iDEX", count: 1 }, { label: OWN_INITIATIVE, count: 1 }]));
+    expect(m.requestsByFirmType.reduce((n, r) => n + r.count, 0)).toBe(2);
+    expect(m.bumps.map((b) => [b.seq, b.action, b.reason, b.by, b.firm])).toEqual([
+      [1, "bump", "Service trial needs day 1", "Authority One", "Beta Systems"], [2, "reinstate", "Day 1 stays free for both", "Authority One", "Beta Systems"]
+    ]);
+    // sealed records are counted in the quarter they were sealed in: today, not the window's quarter
+    expect(m.sealed.total).toBe(0);
+    const sealedIn = quarterLabel(istDate(db().records[0].seal!.signedAt));
+    expect(ministryAggregates(db(), sealedIn, "2026-11-03T05:00:00.000Z").sealed).toEqual({ total: 1, byFacility: [{ label: "Proof Range A", count: 1 }] });
+    expect(m.rangesWithoutWindow).toEqual([]);
+    // applications were submitted in the current quarter (Oct to Dec), not the window's
+    const current = ministryAggregates(db(), "Q3 FY2026-27", "2026-11-03T05:00:00.000Z");
+    expect(current.applicationsTotal).toBe(2);
+    expect(current.applicationsByStatus).toEqual(expect.arrayContaining([{ label: "Completed", count: 1 }, { label: "Approved", count: 1 }]));
+    expect(current.timeToDecision.count).toBe(2);
+    expect(current.afterSubmission).toMatchObject({ total: 2, applicationsSubmitted: 2, applicationsWithOne: 1, sharePercent: 50 });
+
+    const queue = queueView(db(), oversight, "WIN-0001")!;
+    expect(queue.rows.map((r) => r.who).sort()).toEqual(["Alpha Defence Pvt Ltd", "Beta Systems"]);
+    h.as(null);
+    const stages = guideStages(db());
+    expect(stages.map((s) => s.state)).toEqual(Array(12).fill("done"));
+    expect(stages[11].actor).toBe("MoD oversight Oversight One");
+    await checkInvariants();
+  });
+
+  it("step 31: Admin One exports a backup; in a fresh browser it restores, the 10 MB file keeps its fingerprint and REC-0001 still verifies Valid", async () => {
+    asAdminOne();
+    const backup = await createBackup(h.state()!, { name: h.name });
+    expect(backup.files).toBe(1); // only the 10 MB file lives in the browser's file store; the other files are descriptions
+    await h.dispatch("backupExported", { files: backup.files, bytes: backup.blob.size });
+
+    const fresh = newHarness(COMMANDS, { name: uniqueDbName() });
+    const restored = await importBackup(backup.blob, { name: fresh.name, actor: null });
+    const { db: loaded } = await fresh.storage.load();
+    expect(validateDb(loaded, DB_VALIDATOR_OPTS)).toEqual([]);
+    expect(loaded.records[0]).toStrictEqual(db().records[0]);
+    expect(loaded.firmDocuments.find((d) => d.id === docs.large)!.file).toMatchObject({ sha256: largeFile.sha256, size: 10 * 1024 * 1024 });
+    const back = await getBytes(largeFile.sha256, { name: fresh.name });
+    expect(back).not.toBeNull();
+    expect(await sha256Hex(back!)).toBe(largeFile.sha256);
+
+    // the restored record verifies Valid against the same registry: the instance id travelled with the data
+    const record = loaded.records[0];
+    const canonical = buildCanonical(record, loaded.meta.instanceId);
+    const verdict = await verifyPOST(post("verify", { record: canonical, seal: record.seal }));
+    expect(await verdict.json()).toMatchObject({ status: "valid" });
+    expect(restored.db.records).toHaveLength(1);
+    // Firm Admin A can sign in on the restored copy with the passcode set at registration
+    const alpha = loaded.accounts.find((a) => a.email === "firma@example.test")!;
+    expect(await verifyPasscode("firm-a-passcode", alpha.passcode)).toBe(true);
+    expect(guideStages(loaded).map((s) => s.state)).toEqual(Array(12).fill("done"));
+  });
+});
+
 
 describe("T-092 steps 1 to 4: the sealing key as the admin overview reads it (real route handler)", () => {
   beforeEach(() => {
