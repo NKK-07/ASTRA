@@ -1,0 +1,58 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [8 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Title (GST - Beta Systems Pvt Ltd) /Subject (Sample document for the AstraTest demonstration. Fictional.) /Producer (AstraTest demo generator) >>
+endobj
+7 0 obj
+<< /Length 1077 >>
+stream
+q 0.9 g BT /F2 96 Tf 0.7071 0.7071 -0.7071 0.7071 130 250 Tm (SAMPLE) Tj ET Q
+BT 0 g /F2 15 Tf 56.0 786.0 Td (Goods and Services Tax registration \(sample\)) Tj ET
+1.2 w 56 778.0 m 539 778.0 l S
+BT 0 g /F2 10 Tf 56.0 758.0 Td (Legal name) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 758.0 Td (Beta Systems Pvt Ltd) Tj ET
+BT 0 g /F2 10 Tf 56.0 744.0 Td (GSTIN) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 744.0 Td (27PQRST6789U1Z2) Tj ET
+BT 0 g /F2 10 Tf 56.0 730.0 Td (Type of registration) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 730.0 Td (Regular) Tj ET
+BT 0 g /F2 10 Tf 56.0 716.0 Td (Principal place of business) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 716.0 Td (12 Test Road, Pune, Maharashtra 411001) Tj ET
+BT 0 g /F2 10 Tf 56.0 702.0 Td (Date of liability) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 702.0 Td (01 April 2024) Tj ET
+BT 0 g /F1 10.5 Tf 56.0 683.0 Td (Fictional organisation, person and numbers. Made for a software demonstration.) Tj ET
+BT 0.4 g /F1 8 Tf 56 34 Td (Sample document for the AstraTest demonstration. Fictional. Unclassified. Not a real record.) Tj ET BT 0.4 g /F1 8 Tf 491 34 Td (Page 1 of 1) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 7 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000212 00000 n 
+0000000314 00000 n 
+0000000409 00000 n 
+0000000574 00000 n 
+0000001703 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R /Info 6 0 R >>
+startxref
+1849
+%%EOF

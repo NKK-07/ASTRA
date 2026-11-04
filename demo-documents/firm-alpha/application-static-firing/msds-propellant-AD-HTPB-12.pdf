@@ -1,0 +1,88 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [8 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Title (Safety data sheet \(sample\)) /Subject (Sample document for the AstraTest demonstration. Fictional.) /Producer (AstraTest demo generator) >>
+endobj
+7 0 obj
+<< /Length 3275 >>
+stream
+q 0.9 g BT /F2 96 Tf 0.7071 0.7071 -0.7071 0.7071 130 250 Tm (SAMPLE) Tj ET Q
+BT 0 g /F2 15 Tf 56.0 786.0 Td (Alpha Defence Pvt Ltd) Tj ET
+BT 0.35 g /F1 9 Tf 56.0 771.0 Td (Safety data sheet \(sample, abbreviated\)) Tj ET
+1.2 w 56 756.5 m 539 756.5 l S
+BT 0 g /F2 15 Tf 56.0 736.5 Td (Safety data sheet - composite propellant AD-HTPB-12) Tj ET
+1.2 w 56 728.5 m 539 728.5 l S
+BT 0 g /F2 11.5 Tf 56.0 700.5 Td (1. Identification) Tj ET
+BT 0 g /F2 10 Tf 56.0 683.5 Td (Product) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 683.5 Td (AD-HTPB-12 composite solid propellant) Tj ET
+BT 0 g /F2 10 Tf 56.0 669.5 Td (Use) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 669.5 Td (Rocket motor propellant \(demonstration article\)) Tj ET
+BT 0 g /F2 10 Tf 56.0 655.5 Td (Supplier) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 655.5 Td (Alpha Defence Pvt Ltd) Tj ET
+BT 0 g /F2 10 Tf 56.0 641.5 Td (Emergency contact) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 641.5 Td (Safety lead, 24 hours \(fictional number\)) Tj ET
+BT 0 g /F2 11.5 Tf 56.0 614.5 Td (2. Hazards) Tj ET
+BT 0 g /F1 10.5 Tf 60.0 597.5 Td (-) Tj ET
+BT 0 g /F1 10.5 Tf 74.0 597.5 Td (Explosive, fire hazard \(division 1.3 type behaviour in this sample\).) Tj ET
+BT 0 g /F1 10.5 Tf 60.0 583.5 Td (-) Tj ET
+BT 0 g /F1 10.5 Tf 74.0 583.5 Td (May burn fiercely; do not confine.) Tj ET
+BT 0 g /F1 10.5 Tf 60.0 569.5 Td (-) Tj ET
+BT 0 g /F1 10.5 Tf 74.0 569.5 Td (Dust and cured grain can irritate skin and eyes.) Tj ET
+BT 0 g /F2 11.5 Tf 56.0 542.5 Td (3. Composition \(typical\)) Tj ET
+BT 0 g /F3 9 Tf 56.0 525.5 Td (Ingredient                          Share by mass   ) Tj ET
+0.5 w 56 521.5 m 539 521.5 l S
+BT 0 g /F3 9 Tf 56.0 510.5 Td (Ammonium perchlorate \(oxidiser\)     68 - 72 %       ) Tj ET
+BT 0 g /F3 9 Tf 56.0 498.0 Td (Aluminium powder                    14 - 18 %       ) Tj ET
+BT 0 g /F3 9 Tf 56.0 485.5 Td (HTPB binder and curative            10 - 14 %       ) Tj ET
+BT 0 g /F3 9 Tf 56.0 473.0 Td (Additives                           < 2 %           ) Tj ET
+BT 0 g /F2 11.5 Tf 56.0 444.5 Td (4. Handling and storage) Tj ET
+BT 0 g /F1 10.5 Tf 60.0 427.5 Td (-) Tj ET
+BT 0 g /F1 10.5 Tf 74.0 427.5 Td (Store in an approved magazine, away from heat, ignition sources and static discharge.) Tj ET
+BT 0 g /F1 10.5 Tf 60.0 413.5 Td (-) Tj ET
+BT 0 g /F1 10.5 Tf 74.0 413.5 Td (Earth all equipment. Use non-sparking tools and conductive footwear.) Tj ET
+BT 0 g /F1 10.5 Tf 60.0 399.5 Td (-) Tj ET
+BT 0 g /F1 10.5 Tf 74.0 399.5 Td (Keep the quantity at the working area to the minimum needed.) Tj ET
+BT 0 g /F2 11.5 Tf 56.0 372.5 Td (5. Fire and spillage) Tj ET
+BT 0 g /F1 10.5 Tf 60.0 355.5 Td (-) Tj ET
+BT 0 g /F1 10.5 Tf 74.0 355.5 Td (Fire: evacuate to the safety distance and let it burn out. Water spray only to protect) Tj ET
+BT 0 g /F1 10.5 Tf 74.0 341.5 Td (nearby stores.) Tj ET
+BT 0 g /F1 10.5 Tf 60.0 327.5 Td (-) Tj ET
+BT 0 g /F1 10.5 Tf 74.0 327.5 Td (Spillage of cured material: collect with non-sparking tools into a labelled container.) Tj ET
+BT 0 g /F2 11.5 Tf 56.0 300.5 Td (6. Disposal) Tj ET
+BT 0 g /F1 10.5 Tf 56.0 283.5 Td (Only by controlled burning at an approved site.) Tj ET
+BT 0.4 g /F1 8 Tf 56 34 Td (Sample document for the AstraTest demonstration. Fictional. Unclassified. Not a real record.) Tj ET BT 0.4 g /F1 8 Tf 491 34 Td (Page 1 of 1) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 7 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000212 00000 n 
+0000000314 00000 n 
+0000000409 00000 n 
+0000000576 00000 n 
+0000003903 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R /Info 6 0 R >>
+startxref
+4049
+%%EOF

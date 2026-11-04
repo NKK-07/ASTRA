@@ -5,6 +5,8 @@ Built for the Seva Innovation Challenge 2026 (shared defence testing, certificat
 
 > **Prototype.** Everything is stored in the browser that uses it. No account, firm, facility, application or record is pre-loaded: everything you see was typed in during use. Authentication, privacy and seals of browser-entered data are weaker than a production system and are labelled as such on screen.
 
+> **Server mode.** Built with `NEXT_PUBLIC_BACKEND=server`, the data lives in a shared Postgres database instead of the browser, people sign in on the server, and uploaded files are stored there too. Setup, deploy and seeding are in [`docs/server-setup.md`](docs/server-setup.md); the demo walk is in [`docs/demo-runbook.md`](docs/demo-runbook.md). The labels below describe the default single-browser mode.
+
 ## What it is
 
 A working prototype of the path from a firm's application to a sealed, verifiable trial record:

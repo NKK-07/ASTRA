@@ -1,0 +1,81 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [8 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Title (Trial report \(sample\)) /Subject (Sample document for the AstraTest demonstration. Fictional.) /Producer (AstraTest demo generator) >>
+endobj
+7 0 obj
+<< /Length 2747 >>
+stream
+q 0.9 g BT /F2 96 Tf 0.7071 0.7071 -0.7071 0.7071 130 250 Tm (SAMPLE) Tj ET Q
+BT 0 g /F2 15 Tf 56.0 786.0 Td (Proof Range A) Tj ET
+BT 0.35 g /F1 9 Tf 56.0 771.0 Td (Range Road) Tj ET
+BT 0.35 g /F1 9 Tf 56.0 759.5 Td (Balasore, Odisha 756001) Tj ET
+1.2 w 56 745.0 m 539 745.0 l S
+BT 0 g /F2 15 Tf 56.0 725.0 Td (Trial report - static firing AD-RM-001) Tj ET
+1.2 w 56 717.0 m 539 717.0 l S
+BT 0 g /F2 10 Tf 56.0 697.0 Td (Firm) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 697.0 Td (Alpha Defence Pvt Ltd) Tj ET
+BT 0 g /F2 10 Tf 56.0 683.0 Td (Test) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 683.0 Td (Static firing) Tj ET
+BT 0 g /F2 10 Tf 56.0 669.0 Td (Date) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 669.0 Td (03 December 2026) Tj ET
+BT 0 g /F2 10 Tf 56.0 655.0 Td (Range Officer) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 655.0 Td (Range Officer One \(fictional\)) Tj ET
+BT 0 g /F2 10 Tf 56.0 641.0 Td (Data file) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 641.0 Td (static-firing-data.csv \(401 samples at 100 per second\)) Tj ET
+BT 0 g /F2 11.5 Tf 56.0 614.0 Td (Results) Tj ET
+BT 0 g /F3 9 Tf 56.0 597.0 Td (Quantity                            Measured            Design              ) Tj ET
+0.5 w 56 593.0 m 539 593.0 l S
+BT 0 g /F3 9 Tf 56.0 582.0 Td (Peak thrust                         2.80 kN             2.7 kN              ) Tj ET
+BT 0 g /F3 9 Tf 56.0 569.5 Td (Burn time \(10 % of peak\)            3.39 s              about 3.2 s         ) Tj ET
+BT 0 g /F3 9 Tf 56.0 557.0 Td (Total impulse                       8580 N.s            about 8500 N.s      ) Tj ET
+BT 0 g /F3 9 Tf 56.0 544.5 Td (Specific impulse                    208 s               about 200 s         ) Tj ET
+BT 0 g /F3 9 Tf 56.0 532.0 Td (Peak chamber pressure               41.1 bar            -                   ) Tj ET
+BT 0 g /F2 11.5 Tf 56.0 503.5 Td (Observations) Tj ET
+BT 0 g /F1 10.5 Tf 60.0 486.5 Td (-) Tj ET
+BT 0 g /F1 10.5 Tf 74.0 486.5 Td (Ignition on the first attempt. Smooth, near-neutral burn with a short tail-off.) Tj ET
+BT 0 g /F1 10.5 Tf 60.0 472.5 Td (-) Tj ET
+BT 0 g /F1 10.5 Tf 74.0 472.5 Td (No anomalies on the thrust or pressure channel. All data recorded.) Tj ET
+BT 0 g /F1 10.5 Tf 60.0 458.5 Td (-) Tj ET
+BT 0 g /F1 10.5 Tf 74.0 458.5 Td (Motor made safe 15 minutes after burn-out.) Tj ET
+BT 0 g /F2 11.5 Tf 56.0 431.5 Td (Outcome) Tj ET
+BT 0 g /F1 10.5 Tf 56.0 414.5 Td (Acceptance criterion met: thrust curve recorded for the full burn.) Tj ET
+0.5 w 56 369.5 m 226 369.5 l S
+BT 0 g /F2 10 Tf 56.0 356.5 Td (Range Officer One \(fictional\)) Tj ET
+BT 0.3 g /F1 9.5 Tf 56.0 344.0 Td (Range Officer, Proof Range A) Tj ET
+BT 0.4 g /F1 8 Tf 56 34 Td (Sample document for the AstraTest demonstration. Fictional. Unclassified. Not a real record.) Tj ET BT 0.4 g /F1 8 Tf 491 34 Td (Page 1 of 1) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 7 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000212 00000 n 
+0000000314 00000 n 
+0000000409 00000 n 
+0000000571 00000 n 
+0000003370 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R /Info 6 0 R >>
+startxref
+3516
+%%EOF

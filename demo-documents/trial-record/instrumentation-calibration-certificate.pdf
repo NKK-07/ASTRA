@@ -1,0 +1,67 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [8 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Title (Calibration certificate \(sample\)) /Subject (Sample document for the AstraTest demonstration. Fictional.) /Producer (AstraTest demo generator) >>
+endobj
+7 0 obj
+<< /Length 1822 >>
+stream
+q 0.9 g BT /F2 96 Tf 0.7071 0.7071 -0.7071 0.7071 130 250 Tm (SAMPLE) Tj ET Q
+BT 0 g /F2 15 Tf 56.0 786.0 Td (Sample Metrology Laboratory \(fictional\)) Tj ET
+BT 0.35 g /F1 9 Tf 56.0 771.0 Td (Calibration certificate) Tj ET
+BT 0.35 g /F1 9 Tf 56.0 759.5 Td (Fictional laboratory. Not an accredited certificate.) Tj ET
+1.2 w 56 745.0 m 539 745.0 l S
+BT 0 g /F2 10 Tf 56.0 725.0 Td (Certificate) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 725.0 Td (SAMPLE-CAL-2026-0877) Tj ET
+BT 0 g /F2 10 Tf 56.0 711.0 Td (Item) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 711.0 Td (Thrust stand load cell, 0 - 5 kN) Tj ET
+BT 0 g /F2 10 Tf 56.0 697.0 Td (Owner) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 697.0 Td (Proof Range A) Tj ET
+BT 0 g /F2 10 Tf 56.0 683.0 Td (Calibrated on) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 683.0 Td (10 October 2026) Tj ET
+BT 0 g /F2 10 Tf 56.0 669.0 Td (Valid until) Tj ET
+BT 0 g /F1 10.5 Tf 206.0 669.0 Td (09 October 2027) Tj ET
+BT 0 g /F3 9 Tf 56.0 650.0 Td (Applied \(N\)     Read \(N\)        Error \(N\)       Limit \(N\)     ) Tj ET
+0.5 w 56 646.0 m 539 646.0 l S
+BT 0 g /F3 9 Tf 56.0 635.0 Td (500             500.4           0.4             +/- 5         ) Tj ET
+BT 0 g /F3 9 Tf 56.0 622.5 Td (1000            999.7           -0.3            +/- 10        ) Tj ET
+BT 0 g /F3 9 Tf 56.0 610.0 Td (2000            2001.1          1.1             +/- 20        ) Tj ET
+BT 0 g /F3 9 Tf 56.0 597.5 Td (3000            2998.9          -1.1            +/- 30        ) Tj ET
+BT 0 g /F3 9 Tf 56.0 585.0 Td (5000            5002.6          2.6             +/- 50        ) Tj ET
+BT 0 g /F1 10.5 Tf 56.0 564.5 Td (The load cell is within the stated limits at every point.) Tj ET
+BT 0.4 g /F1 8 Tf 56 34 Td (Sample document for the AstraTest demonstration. Fictional. Unclassified. Not a real record.) Tj ET BT 0.4 g /F1 8 Tf 491 34 Td (Page 1 of 1) Tj ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 7 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R >> >> >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000212 00000 n 
+0000000314 00000 n 
+0000000409 00000 n 
+0000000582 00000 n 
+0000002456 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R /Info 6 0 R >>
+startxref
+2602
+%%EOF
