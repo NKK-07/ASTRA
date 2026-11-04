@@ -1,0 +1,4 @@
+# Generated sample files must stay byte for byte (PDF offsets, fingerprints).
+demo-documents/**/*.pdf binary
+demo-documents/**/*.png binary
+demo-documents/**/*.csv -text
