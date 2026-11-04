@@ -13,6 +13,7 @@
     "@fontsource/barlow-condensed": "^5.0.0",
     "@fontsource/ibm-plex-mono": "^5.0.0",
     "@fontsource/ibm-plex-sans": "^5.0.0",
+    "@neondatabase/serverless": "^1.2.0",
     "idb": "^8.0.0",
     "immer": "^10.1.1",
     "next": "14.2.35",

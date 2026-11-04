@@ -208,6 +208,6 @@ describe("validateCondition wiring (S11)", () => {
       }
     }
     expect(bare).toEqual([]);
-    expect(using.map((p) => p.split(path.sep).join("/")).sort()).toEqual(["lib/client/backup.ts", "lib/client/idb.ts"]);
+    expect(using.map((p) => p.split(path.sep).join("/")).sort()).toEqual(["lib/client/backup.ts", "lib/client/idb.ts", "lib/server/pgStorage.ts"]);
   });
 });

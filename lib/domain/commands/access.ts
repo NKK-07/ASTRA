@@ -3,8 +3,8 @@
 import { acting, canOpenLineFiles, canOpenRecordFiles, canOpenRequestFiles, canSeeApplication, registrationEvidenceViewer, type OpenDecision } from "../access";
 import { DomainError } from "../errors";
 import { nextId } from "../ids";
-import { actorStamp } from "../stamp";
-import type { AccessEvent, Id } from "../types";
+import { actorStamp, type ActorRef } from "../stamp";
+import type { AccessEvent, Db, Id } from "../types";
 import type { Command } from "./types";
 
 export type FileAccessContext =
@@ -25,14 +25,24 @@ export interface LogFileAccessResult { logged: boolean; accessId?: Id }
 
 const NOT_FOUND = "That file does not exist.";
 
+/** What a successful access check found: who owns the file, what to call it, and whether the viewer is in the owning firm. */
+export interface ResolvedFileAccess {
+  a: NonNullable<ReturnType<typeof acting>>;
+  c: Partial<FileAccessContext> & { kind?: string };
+  firmId: Id;
+  file: { sha256: string; name: string };
+  label: string;
+  ownFirm: boolean;
+}
+
 /**
- * Checks that the signed-in person may open the file and, when they are outside the owning firm, appends an access event.
+ * The access check alone (no log): throws unless the signed-in person may open the file in this context. Used by logFileAccess and by the server before it sends the bytes.
  * The file name, the label and the owning firm come from the stored record, never from the input. A firm member opening
  * their own file is allowed and not logged. Anything the viewer may not even know exists (a draft, another facility's
  * application) answers "not found".
  */
-export const logFileAccess: Command<LogFileAccessInput, LogFileAccessResult> = (db, ctx, input) => {
-  const a = acting(db, ctx.actor);
+export function resolveFileAccess(db: Db, actor: ActorRef | null | undefined, input: LogFileAccessInput): ResolvedFileAccess {
+  const a = acting(db, actor);
   if (!a) throw new DomainError("forbidden", "Sign in first.");
   if (input?.action !== "open" && input?.action !== "download") throw new DomainError("invalid", "Say whether the file is opened or downloaded.");
   const c = input.context as Partial<FileAccessContext> & { kind?: string };
@@ -55,7 +65,7 @@ export const logFileAccess: Command<LogFileAccessInput, LogFileAccessResult> = (
     if (!doc || !firm || firm.kind !== "firm" || !firm.evidenceDocIds.includes(doc.id) || doc.file.sha256 !== input.sha256) {
       throw new DomainError("not_found", NOT_FOUND);
     }
-    const who = registrationEvidenceViewer(db, ctx.actor, firm.id);
+    const who = registrationEvidenceViewer(db, actor, firm.id);
     if (!who) throw new DomainError("forbidden", "You cannot open this file.");
     firmId = firm.id; file = { sha256: doc.file.sha256, name: doc.file.name };
     label = `Registration evidence: ${doc.title}`;
@@ -64,7 +74,7 @@ export const logFileAccess: Command<LogFileAccessInput, LogFileAccessResult> = (
     const lineKey = (c as { lineKey?: unknown }).lineKey;
     if (typeof lineKey !== "string" || !lineKey || lineKey.startsWith("request:")) throw new DomainError("invalid", "That kind of file cannot be opened yet.");
     const app = db.applications.find((x) => x.id === c.id);
-    if (!app || !canSeeApplication(db, ctx.actor, app)) throw new DomainError("not_found", NOT_FOUND);
+    if (!app || !canSeeApplication(db, actor, app)) throw new DomainError("not_found", NOT_FOUND);
     const attached = app.responses[lineKey]?.files.find((f) => f.file.sha256 === input.sha256);
     if (!attached) throw new DomainError("not_found", NOT_FOUND);
     ownFirm = a.org.kind === "firm";
@@ -72,17 +82,17 @@ export const logFileAccess: Command<LogFileAccessInput, LogFileAccessResult> = (
     const line = app.bound?.lines.find((l) => l.mergedKey === lineKey);
     if (!ownFirm) {
       if (!line) throw new DomainError("not_found", NOT_FOUND);
-      allow(canOpenLineFiles(db, ctx.actor, app, line));
+      allow(canOpenLineFiles(db, actor, app, line));
     }
     firmId = app.firmId; file = { sha256: attached.file.sha256, name: attached.file.name };
     label = `Application ${app.id}: ${line?.name ?? "checklist line"}`;
   } else if (c.kind === "document_request") {
     const req = db.docRequests.find((r) => r.id === c.id);
     const app = req ? db.applications.find((x) => x.id === req.applicationId) : undefined;
-    if (!req || !app || !canSeeApplication(db, ctx.actor, app)) throw new DomainError("not_found", NOT_FOUND);
+    if (!req || !app || !canSeeApplication(db, actor, app)) throw new DomainError("not_found", NOT_FOUND);
     const attached = req.thread.flatMap((m) => m.files).find((f) => f.file.sha256 === input.sha256);
     if (!attached) throw new DomainError("not_found", NOT_FOUND);
-    allow(canOpenRequestFiles(db, ctx.actor, req));
+    allow(canOpenRequestFiles(db, actor, req));
     firmId = req.firmId; file = { sha256: attached.file.sha256, name: attached.file.name };
     label = `Request ${req.id}: ${req.what}`;
     ownFirm = a.org.kind === "firm";
@@ -90,13 +100,13 @@ export const logFileAccess: Command<LogFileAccessInput, LogFileAccessResult> = (
     const slot = db.slotRequests.find((r) => r.id === c.id);
     const app = slot ? db.applications.find((x) => x.id === slot.applicationId) : undefined;
     const evidence = slot?.milestone.evidence;
-    if (!slot || !app || !evidence || evidence.file.sha256 !== input.sha256 || !canSeeApplication(db, ctx.actor, app)) throw new DomainError("not_found", NOT_FOUND);
+    if (!slot || !app || !evidence || evidence.file.sha256 !== input.sha256 || !canSeeApplication(db, actor, app)) throw new DomainError("not_found", NOT_FOUND);
     firmId = slot.firmId; file = { sha256: evidence.file.sha256, name: evidence.file.name };
     label = `Milestone evidence for slot request ${slot.id}`;
     ownFirm = a.org.kind === "firm";
   } else {
     const rec = db.records.find((r) => r.id === c.id);
-    if (!rec || !canOpenRecordFiles(db, ctx.actor, rec)) throw new DomainError("not_found", NOT_FOUND);
+    if (!rec || !canOpenRecordFiles(db, actor, rec)) throw new DomainError("not_found", NOT_FOUND);
     const attached = rec.files.find((f) => f.file.sha256 === input.sha256);
     if (!attached) throw new DomainError("not_found", NOT_FOUND);
     firmId = rec.firmId; file = { sha256: attached.file.sha256, name: attached.file.name };
@@ -104,6 +114,17 @@ export const logFileAccess: Command<LogFileAccessInput, LogFileAccessResult> = (
     ownFirm = a.org.kind === "firm";
   }
 
+  return { a, c, firmId, file, label, ownFirm };
+}
+
+/**
+ * Checks that the signed-in person may open the file and, when they are outside the owning firm, appends an access event.
+ * The file name, the label and the owning firm come from the stored record, never from the input. A firm member opening
+ * their own file is allowed and not logged. Anything the viewer may not even know exists (a draft, another facility's
+ * application) answers "not found".
+ */
+export const logFileAccess: Command<LogFileAccessInput, LogFileAccessResult> = (db, ctx, input) => {
+  const { a, c, firmId, file, label, ownFirm } = resolveFileAccess(db, ctx.actor, input);
   const fileContext: AccessEvent["context"] = { kind: c.kind as AccessEvent["context"]["kind"], id: c.id as Id, label };
   if (ownFirm) return { logged: false };
 
