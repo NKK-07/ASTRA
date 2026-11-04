@@ -30,7 +30,7 @@ export default function ChooseOrganisationPage() {
                 <b>{m.orgName}</b>
                 <span>{KIND_LABEL[m.orgKind]}{m.roleLabels.length ? ` · ${m.roleLabels.join(", ")}` : ""}</span>
               </div>
-              <Button variant="primary" onClick={() => { if (chooseOrganisation(m.orgId)) router.replace("/home"); }}>Continue</Button>
+              <Button variant="primary" onClick={() => { void Promise.resolve(chooseOrganisation(m.orgId)).then((ok) => { if (ok) router.replace("/home"); }); }}>Continue</Button>
             </li>
           ))}
         </ul>

@@ -7,13 +7,15 @@ import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Alert, Banner, Button, ButtonLink, EmptyState, Head, Input, LoadingScreen, Panel, usePageTitle } from "@/components/ui";
 import { verifyPasscode } from "@/lib/core/passcode";
 import { useQuery } from "@/lib/client/query";
+import { SERVER_MODE } from "@/lib/client/mode";
+import { fetchState, postSignIn } from "@/lib/client/serverApi";
 import { clearSession, startSession } from "@/lib/client/session";
-import { dispatch, useApp } from "@/lib/client/store";
+import { applyServerState, dispatch, useApp } from "@/lib/client/store";
 import { afterSignInPath, defaultOrgFor, signInAccountCount, signInGroups } from "@/lib/domain/views/session";
 
 const FILTER_FROM = 8;
 
-export default function SignInPage() {
+function LocalSignIn() {
   usePageTitle("Sign in");
   const query = useQuery();
   const router = useRouter();
@@ -133,4 +135,72 @@ export default function SignInPage() {
       )}
     </div>
   );
+}
+
+// Server mode: the server checks the passcode and sets the session cookie. There is no list of accounts to pick from.
+function ServerSignIn() {
+  usePageTitle("Sign in");
+  const query = useQuery();
+  const router = useRouter();
+  const db = useApp((s) => s.db);
+  const session = useApp((s) => s.session);
+  const [email, setEmail] = useState("");
+  const [passcode, setPasscode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+
+  if (!db) return <LoadingScreen />;
+
+  if (session && !leaving) {
+    const me = db.accounts.find((a) => a.id === session.accountId);
+    return (
+      <div className="stack">
+        <Head title="Sign in" />
+        <Panel><div className="pb stack">
+          <p>You are signed in{me ? ` as ${me.name}` : ""}. To use another account, sign out first.</p>
+          <div className="row"><ButtonLink href="/home" variant="primary">Go to my home</ButtonLink></div>
+        </div></Panel>
+      </div>
+    );
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setError(null);
+    if (!email.trim() || !passcode) { setError("Enter your email and passcode."); return; }
+    setBusy(true);
+    try {
+      const r = await postSignIn(email, passcode);
+      setLeaving(true);
+      applyServerState(await fetchState());
+      setPasscode("");
+      router.replace(afterSignInPath({ mustChangePasscode: r.mustChangePasscode, orgId: r.session.orgId, next: query.next }));
+    } catch (err) {
+      setLeaving(false);
+      setError((err as Error).message || "Could not sign in.");
+      setPasscode("");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="stack">
+      <Head title="Sign in" sub="Enter your email and passcode." />
+      <Panel title="Sign in">
+        <form className="pb stack" onSubmit={submit} noValidate>
+          <Input label="Email" required type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <Input label="Passcode" required type="password" autoComplete="current-password" value={passcode} onChange={(e) => setPasscode(e.target.value)} error={error} />
+          <div className="row">
+            <Button type="submit" variant="primary" busy={busy} busyLabel="Checking passcode…">Sign in</Button>
+          </div>
+        </form>
+      </Panel>
+    </div>
+  );
+}
+
+export default function SignInPage() {
+  return SERVER_MODE ? <ServerSignIn /> : <LocalSignIn />;
 }

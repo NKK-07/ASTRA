@@ -78,7 +78,7 @@ export interface OpenResult { status: "opened" | "downloaded" | "refused" | "mis
 /** The pieces of the browser openFile uses, replaceable in tests. */
 export interface OpenDeps {
   open(url: string): { closed?: boolean; close(): void; opener?: unknown; location: { href: string } } | null;
-  getBytes(sha256: string): Promise<ArrayBuffer | null>;
+  getBytes(sha256: string, context?: LogFileAccessInput["context"]): Promise<ArrayBuffer | null>;
   download(blob: Blob, filename: string): void;
   createObjectURL(blob: Blob): string;
   revokeLater(url: string): void;
@@ -87,7 +87,7 @@ export interface OpenDeps {
 function browserDeps(): OpenDeps {
   return {
     open: (url) => window.open(url),
-    getBytes: (sha) => getBytes(sha),
+    getBytes: (sha, context) => getBytes(sha, context ? { context } : {}),
     download: downloadBlob,
     createObjectURL: (b) => URL.createObjectURL(b),
     revokeLater: (u) => { setTimeout(() => URL.revokeObjectURL(u), 60_000); }
@@ -106,7 +106,7 @@ function browserDeps(): OpenDeps {
  */
 export async function openFile(
   ref: Pick<FileRef, "sha256" | "name" | "mime">,
-  opts: { onBeforeOpen?: () => OpenCheck | Promise<OpenCheck> } = {},
+  opts: { onBeforeOpen?: () => OpenCheck | Promise<OpenCheck>; context?: LogFileAccessInput["context"] } = {},
   deps: OpenDeps = browserDeps()
 ): Promise<OpenResult> {
   const inline = inlineMimeOf(ref.mime);
@@ -120,7 +120,7 @@ export async function openFile(
       const check = await opts.onBeforeOpen();
       if (!check.ok) { tab?.close(); return { status: "refused", message: check.reason }; }
     }
-    const bytes = await deps.getBytes(ref.sha256);
+    const bytes = await deps.getBytes(ref.sha256, opts.context);
     if (!bytes) { tab?.close(); return { status: "missing", message: MISSING_BYTES_MESSAGE }; }
 
     if (!inline) { download(bytes); return { status: "downloaded" }; }
@@ -162,6 +162,7 @@ export function openFileLogged(
 ): Promise<OpenResult> {
   const action = inlineMimeOf(ref.mime) ? "open" : "download";
   return openFile(ref, {
+    context,
     onBeforeOpen: async () => {
       try {
         await log({ context, sha256: ref.sha256, action });

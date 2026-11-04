@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { SERVER_MODE } from "@/lib/client/mode";
 import { chooseOrganisation, signOut } from "@/lib/client/session";
 import { useApp } from "@/lib/client/store";
 import { truncate } from "@/lib/core/text";
@@ -14,6 +15,7 @@ import { identityLine, type SessionView } from "@/lib/domain/views/session";
 import { useSessionView } from "./Guard";
 import { Banner, Button } from "./ui";
 
+export const SERVER_BANNER = "Prototype: data is shared on the server, but files stay in the browser that uploaded them. Do not enter real personal or defence data yet.";
 export const PROTOTYPE_BANNER = "Prototype authentication: accounts and data live only in this browser. Do not use real passcodes.";
 export const PRIVACY_LINE = "Prototype: all data is stored in this browser. Privacy rules are applied by the interface; anyone with access to this browser's developer tools can read everything.";
 export const NAME_LIMIT = 32;
@@ -24,7 +26,7 @@ export function SkipLink() {
 }
 
 export function ProtoBanner() {
-  return <div className="proto-banner" role="note">{PROTOTYPE_BANNER}</div>;
+  return <div className="proto-banner" role="note">{SERVER_MODE ? SERVER_BANNER : PROTOTYPE_BANNER}</div>;
 }
 
 export function BrandLink({ href = "/" }: { href?: string }) {
@@ -87,7 +89,7 @@ function OrgSwitcher({ view, onSwitched }: { view: SessionView; onSwitched: () =
     <div className="org-switch">
       <label className="visually-hidden" htmlFor={selectId}>Organisation</label>
       <select id={selectId} className="input select" value={view.current.orgId}
-        onChange={(e) => { if (chooseOrganisation(e.target.value)) { onSwitched(); router.replace("/home"); } }}>
+        onChange={(e) => { void Promise.resolve(chooseOrganisation(e.target.value)).then((ok) => { if (ok) { onSwitched(); router.replace("/home"); } }); }}>
         {view.memberships.map((m) => <option key={m.orgId} value={m.orgId}>{m.orgName}</option>)}
       </select>
     </div>

@@ -10,6 +10,7 @@ import { Alert, Banner, Button, Head, Panel, Strip, StatusLine } from "@/compone
 import {
   BACKUP_SHARING_WARNING, IMPORT_CONFIRM_MESSAGE, LARGE_BACKUP_MESSAGE, backupFileName, createBackup, estimateBackup, restoreBackup
 } from "@/lib/client/backup";
+import { SERVER_MODE } from "@/lib/client/mode";
 import { getDiagnostics } from "@/lib/client/diagnostics";
 import { downloadBlob } from "@/lib/client/files";
 import { formatDate, formatDateTime, formatSize } from "@/lib/client/format";
@@ -72,7 +73,7 @@ function AdminOverview() {
     { key: "oversight", title: "Add a MoD oversight account", description: "Oversight sees demand, window queues and the audit log, and cannot approve anything.", doneOn: done("oversight"), action: { label: "Add an oversight account", href: "/admin/people" } },
     { key: "platform_lines", optional: true, title: "Publish platform checklist lines (optional)", description: "Only add a line if every applicant at every facility must provide it.", doneOn: done("platform_lines"), action: { label: "Open platform checklist", href: "/admin/checklist" } },
     { key: "backup", title: "Export a backup", description: "Browsers can delete site data. A backup file is the only copy outside this browser.", doneOn: done("backup"), action: { label: "Go to backups", href: "#backup" } }
-  ];
+  ].filter((x) => !(SERVER_MODE && x.key === "backup")); // on the server the database host takes the backups
 
   async function runExport() {
     const { db: current, rev: currentRev } = useApp.getState();
@@ -138,13 +139,20 @@ function AdminOverview() {
         { label: "Waiting for verification", value: overview.pendingVerifications, sub: overview.pendingVerifications ? "Firms and facilities" : "Nothing waiting", tone: overview.pendingVerifications ? "a" : undefined },
         { label: "Appointments waiting", value: overview.appointmentsWaiting, sub: overview.appointmentsWaiting ? "Range authority" : "Nothing waiting", tone: overview.appointmentsWaiting ? "a" : undefined },
         { label: "Sealing key", value: seal ? seal.title : "Checking…", sub: seal?.text, tone: seal?.tone === "warn" ? "a" : undefined },
-        { label: "Last backup", value: overview.lastBackupAt ? formatDate(overview.lastBackupAt) : "Never backed up", sub: overview.lastBackupAt ? formatDateTime(overview.lastBackupAt) : "Export one below", tone: overview.lastBackupAt ? undefined : "a" }
+        ...(SERVER_MODE ? [] : [{ label: "Last backup", value: overview.lastBackupAt ? formatDate(overview.lastBackupAt) : "Never backed up", sub: overview.lastBackupAt ? formatDateTime(overview.lastBackupAt) : "Export one below", tone: (overview.lastBackupAt ? undefined : "a") as "a" | undefined }])
       ]} />
-      <p className="small muted">
+      {SERVER_MODE ? null : <p className="small muted">
         {storage ? `Storage used by this prototype in this browser: ${formatSize(storage.usage)} of about ${formatSize(storage.quota)}.` : "Storage use is not available in this browser."}
-      </p>
+      </p>}
 
-      <Panel title="Backups and diagnostics">
+      {SERVER_MODE ? (
+        <Panel title="Backups">
+          <div className="pb stack" id="backup">
+            <p>The data lives in the server database, not in this browser. Backups are taken from the database host (point-in-time restore); browser backup files are turned off in this mode.</p>
+          </div>
+        </Panel>
+      ) : null}
+      {SERVER_MODE ? null : <Panel title="Backups and diagnostics">
         <div className="pb stack" id="backup">
           <p>A backup is one file with every account, every record and every uploaded file. Import replaces everything in this browser.</p>
           <Alert>{error}</Alert>
@@ -156,7 +164,7 @@ function AdminOverview() {
             onFiles={(files) => { setError(""); setMessage(""); setImportFile(files[0] ?? null); }} />
           <StatusLine>{exporting ? "Exporting…" : importing ? "Restoring…" : message}</StatusLine>
         </div>
-      </Panel>
+      </Panel>}
 
       <ConfirmDialog open={exportOpen && !exporting} title="Export a backup?" confirmLabel="Export backup" busyLabel="Exporting…" busy={exporting}
         onConfirm={runExport} onCancel={() => setExportOpen(false)}>

@@ -6,7 +6,9 @@ import { Suspense, useEffect, type ReactNode } from "react";
 import { downloadBlob } from "@/lib/client/files";
 import { LoadFailure, MESSAGES, loadDb, reloadDb } from "@/lib/client/idb";
 import { clearSession, loadSession } from "@/lib/client/session";
-import { useApp, type LoadErrorInfo } from "@/lib/client/store";
+import { SERVER_MODE } from "@/lib/client/mode";
+import { fetchState } from "@/lib/client/serverApi";
+import { applyServerState, useApp, type LoadErrorInfo } from "@/lib/client/store";
 import { INSECURE_CONTEXT_MESSAGE, cryptoAvailable } from "@/lib/core/passcode";
 import { resolveSession } from "@/lib/domain/views/session";
 import { Button, Head, LoadingScreen, Panel } from "./ui";
@@ -22,7 +24,8 @@ const SCREENS: Record<string, { title: string; body: string }> = {
   close_other_tabs: { title: "Close other tabs", body: MESSAGES.close_other_tabs },
   blocking: { title: "Reload this tab", body: MESSAGES.blocking },
   newer_schema: { title: "Newer data found", body: MESSAGES.newer_schema },
-  migration_failed: { title: "Saved data could not be upgraded", body: "" }
+  migration_failed: { title: "Saved data could not be upgraded", body: "" },
+  server_unreachable: { title: "Cannot reach the server", body: "" }
 };
 
 function failureOf(e: unknown): LoadErrorInfo {
@@ -34,7 +37,7 @@ function failureOf(e: unknown): LoadErrorInfo {
 
 function GateError({ error }: { error: LoadErrorInfo }) {
   const screen = SCREENS[error.code];
-  const body = error.code === "migration_failed" ? error.message : screen?.body ?? error.message;
+  const body = error.code === "migration_failed" || error.code === "server_unreachable" ? error.message : screen?.body ?? error.message;
   return (
     <div className="view">
       <Head title={screen?.title ?? "The prototype cannot start"} />
@@ -66,6 +69,13 @@ export default function DbGate({ children }: { children: ReactNode }) {
       app.setError({ code: "insecure_context", message: INSECURE_CONTEXT_MESSAGE });
       return;
     }
+    if (SERVER_MODE) {
+      fetchState().then(
+        (st) => { if (!cancelled) applyServerState(st); },
+        (e) => { if (!cancelled) useApp.getState().setError({ code: "server_unreachable", message: (e as Error).message }); }
+      );
+      return () => { cancelled = true; };
+    }
     loadDb({ onBlocking: () => useApp.getState().setError({ code: "blocking", message: MESSAGES.blocking }) }).then(
       ({ db, rev }) => {
         if (cancelled) return;
@@ -80,9 +90,25 @@ export default function DbGate({ children }: { children: ReactNode }) {
     return () => { cancelled = true; };
   }, []);
 
+  // Server mode: other people's changes (and a session that ended) arrive by asking again, every 15 seconds and when the tab is shown again.
+  useEffect(() => {
+    if (!SERVER_MODE || status !== "ready") return;
+    const refresh = () => {
+      if (document.visibilityState === "hidden") return;
+      fetchState().then((st) => {
+        const app = useApp.getState();
+        const same = app.session?.accountId === st.session?.accountId && app.session?.orgId === st.session?.orgId;
+        if (st.rev !== app.rev || !same) applyServerState(st);
+      }, () => undefined);
+    };
+    const timer = setInterval(refresh, 15_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
+  }, [status]);
+
   // Other tabs announce new revisions; reload through the same checks.
   useEffect(() => {
-    if (status !== "ready" || typeof BroadcastChannel === "undefined") return;
+    if (SERVER_MODE || status !== "ready" || typeof BroadcastChannel === "undefined") return;
     let ch: BroadcastChannel | undefined;
     try {
       ch = new BroadcastChannel(BROADCAST);
@@ -102,7 +128,7 @@ export default function DbGate({ children }: { children: ReactNode }) {
   const db = useApp((s) => s.db);
   const session = useApp((s) => s.session);
   useEffect(() => {
-    if (db && session && !resolveSession(db, session)) clearSession();
+    if (!SERVER_MODE && db && session && !resolveSession(db, session)) clearSession();
   }, [db, session]);
 
   if (status === "error" && error) return <GateError error={error} />;

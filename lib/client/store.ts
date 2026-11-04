@@ -23,6 +23,8 @@ import { AppError, DomainError, StaleError, toAppError } from "../domain/errors"
 import type { Db } from "../domain/types";
 import { recordDiagnostic } from "./diagnostics";
 import { idbStorage, type DbState, type DbStorage } from "./idb";
+import { SERVER_MODE } from "./mode";
+import { postDispatch, type ServerState } from "./serverApi";
 import type { Session } from "./session";
 
 export type { DbStorage, DbState } from "./idb";
@@ -175,7 +177,36 @@ export function announce(rev: number): void {
   } catch { /* a closed or unsupported channel must not fail a commit */ }
 }
 
-const rawDispatch = createDispatcher({
+/**
+ * Server mode: takes what the server says is now stored. A reply older than what this tab already shows is ignored;
+ * the session always follows the server's cookie (it can end, or change organisation, between two replies).
+ */
+export function applyServerState(st: ServerState): void {
+  const app = useApp.getState();
+  if (app.status === "ready" && st.rev < app.rev) return;
+  app.setSession(st.session);
+  app.setSessionStatus("ready");
+  app.setLoaded(st.db, st.rev);
+}
+
+let serverTail: Promise<unknown> = Promise.resolve();
+/** One request at a time, like the local dispatcher, so replies are applied in the order the person acted. */
+function serverDispatch(name: string, input: unknown): Promise<unknown> {
+  const task = serverTail.then(async () => {
+    try {
+      const out = await postDispatch(name, input);
+      applyServerState(out.state);
+      return out.result;
+    } catch (e) {
+      recordDiagnostic(name, e instanceof DomainError || e instanceof AppError ? e.code : e instanceof StaleError ? "stale" : "unexpected");
+      throw e;
+    }
+  });
+  serverTail = task.then(() => undefined, () => undefined);
+  return task;
+}
+
+const localDispatch = createDispatcher({
   storage: idbStorage(),
   getCtx: ctxFromSession,
   getBase: () => {
@@ -187,6 +218,8 @@ const rawDispatch = createDispatcher({
     announce(rev);
   }
 });
+
+const rawDispatch: typeof localDispatch = SERVER_MODE ? (serverDispatch as unknown as typeof localDispatch) : localDispatch;
 
 /** The browser's write path. A StaleError also raises the "changed in another tab" banner in the Shell. */
 export const dispatch: typeof rawDispatch = ((name: string, input: unknown) =>

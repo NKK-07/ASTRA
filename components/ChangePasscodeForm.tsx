@@ -3,6 +3,7 @@
 // voluntary) and /account. The current passcode is checked in the browser first; the command only stores the new
 // hash. The plain passcodes live in the form only until the submit finishes.
 import { useRef, useState, type FormEvent } from "react";
+import { SERVER_MODE } from "@/lib/client/mode";
 import { verifyPasscode, hashPasscode, passcodeProblem } from "@/lib/core/passcode";
 import { dispatch, useApp } from "@/lib/client/store";
 import { Alert, Button, Input, StatusLine, useFocusFirstInvalid } from "./ui";
@@ -36,6 +37,14 @@ export default function ChangePasscodeForm({ onDone }: { onDone?: () => void }) 
     if (!account) { setAlert("Sign in first."); return; }
     setBusy(true);
     try {
+      if (SERVER_MODE) {
+        // The server holds the hash. It checks the typed passcode itself and refuses a wrong one.
+        await dispatch("changePasscode", { currentPasscode: current, passcode: await hashPasscode(next) } as never);
+        setCurrent(""); setNext(""); setAgain(""); setErrors({});
+        setDone(true);
+        onDone?.();
+        return;
+      }
       if (!(await verifyPasscode(current, account.passcode))) {
         setErrors({ current: "Passcode does not match." });
         setCurrent("");

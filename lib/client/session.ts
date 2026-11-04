@@ -4,7 +4,9 @@
 import { resolveSession } from "../domain/views/session";
 import type { ActorRef } from "../domain/stamp";
 import type { Db, Id } from "../domain/types";
-import { dispatch, useApp } from "./store";
+import { SERVER_MODE } from "./mode";
+import { deleteSession, fetchState, putOrganisation } from "./serverApi";
+import { applyServerState, dispatch, useApp } from "./store";
 
 export type Session = ActorRef;
 export const SESSION_KEY = "astratest.session";
@@ -15,6 +17,7 @@ function storage(): Storage | null {
 
 /** Reads and shape-checks the stored session. Anything unreadable counts as signed out. */
 export function readSession(): Session | null {
+  if (SERVER_MODE) return null;
   try {
     const raw = storage()?.getItem(SESSION_KEY);
     if (!raw) return null;
@@ -25,6 +28,7 @@ export function readSession(): Session | null {
 }
 
 function writeSession(s: Session | null): void {
+  if (SERVER_MODE) return; // the server's cookie is the session; nothing is kept in the page
   try {
     const st = storage();
     if (!st) return;
@@ -58,13 +62,22 @@ export function clearSession(): void {
 export async function signOut(): Promise<void> {
   try { await dispatch("recordSignOut", undefined); } catch { /* the session still ends */ }
   useApp.getState().setLeavingTo("/");
+  if (SERVER_MODE) {
+    try { await deleteSession(); applyServerState(await fetchState()); } catch { /* the cookie may outlive a failed call; the next load shows it */ }
+  }
   clearSession();
 }
 
 /** Acts for another organisation of the same account. Returns false when the account has no such membership. */
-export function chooseOrganisation(orgId: Id): boolean {
+export function chooseOrganisation(orgId: Id): boolean | Promise<boolean> {
   const { db, session } = useApp.getState();
   if (!db || !session) return false;
+  if (SERVER_MODE) {
+    return putOrganisation(orgId).then(
+      async () => { applyServerState(await fetchState()); useApp.getState().setLeavingTo(null); return true; },
+      () => false
+    );
+  }
   const next = resolveSession(db, { accountId: session.accountId, orgId });
   if (!next || next.orgId !== orgId) return false;
   startSession(next);

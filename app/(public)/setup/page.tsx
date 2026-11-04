@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { Alert, Banner, Button, ButtonLink, Head, Input, LoadingScreen, Panel, useFocusFirstInvalid, usePageTitle } from "@/components/ui";
 import { hashPasscode, passcodeProblem } from "@/lib/core/passcode";
+import { SERVER_MODE } from "@/lib/client/mode";
 import { startSession } from "@/lib/client/session";
 import { dispatch, useApp } from "@/lib/client/store";
 import { platformIsSetUp } from "@/lib/domain/views/session";
 
-interface Errors { name?: string; email?: string; passcode?: string; again?: string; orgName?: string }
+interface Errors { setupCode?: string; name?: string; email?: string; passcode?: string; again?: string; orgName?: string }
 
 export default function SetupPage() {
   usePageTitle("Set up the platform");
@@ -20,6 +21,7 @@ export default function SetupPage() {
   const [passcode, setPasscode] = useState("");
   const [again, setAgain] = useState("");
   const [orgName, setOrgName] = useState("");
+  const [setupCode, setSetupCode] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [alert, setAlert] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,6 +52,7 @@ export default function SetupPage() {
     if (problem) errs.passcode = problem;
     if (again !== passcode) errs.again = "The two passcodes do not match.";
     if (!orgName.trim()) errs.orgName = "Enter a name for the platform organisation.";
+    if (SERVER_MODE && !setupCode.trim()) errs.setupCode = "Enter the set-up code.";
     setErrors(errs);
     if (Object.keys(errs).length) return;
 
@@ -57,9 +60,9 @@ export default function SetupPage() {
     try {
       const hashed = await hashPasscode(passcode);
       finishing.current = true; // before the commit re-renders this page with the platform set up
-      const r = await dispatch("bootstrapPlatform", { name, email, passcode: hashed, orgName });
+      const r = await dispatch("bootstrapPlatform", { name, email, passcode: hashed, orgName, ...(SERVER_MODE ? { setupToken: setupCode.trim() } : {}) });
       startSession({ accountId: r.accountId, orgId: r.orgId });
-      await dispatch("recordSignIn", { accountId: r.accountId, orgId: r.orgId });
+      if (!SERVER_MODE) await dispatch("recordSignIn", { accountId: r.accountId, orgId: r.orgId }); // on the server, set-up signs the person in itself
       router.replace("/admin");
     } catch (err) {
       finishing.current = false;
@@ -76,6 +79,7 @@ export default function SetupPage() {
       </Banner>
       <Panel>
         <form ref={formRef} className="pb stack" onSubmit={submit} noValidate>
+          {SERVER_MODE ? <Input label="Set-up code" required type="password" value={setupCode} autoComplete="off" hint="The code the server owner configured for first-time set-up." onChange={(e) => setSetupCode(e.target.value)} error={errors.setupCode} /> : null}
           <Input label="Your name" required value={name} maxLength={120} autoComplete="name" onChange={(e) => setName(e.target.value)} error={errors.name} />
           <Input label="Email" required type="email" value={email} maxLength={200} autoComplete="email" onChange={(e) => setEmail(e.target.value)} error={errors.email} />
           <Input label="Passcode" required type="password" value={passcode} autoComplete="new-password" hint="At least 8 characters. Do not use a real passcode: this prototype keeps accounts only in this browser."

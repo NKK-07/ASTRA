@@ -8,6 +8,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import FileButton from "@/components/FileButton";
 import { Alert, ButtonLink, LoadingScreen, StatusLine, usePageTitle } from "@/components/ui";
 import { IMPORT_CONFIRM_MESSAGE, restoreBackup } from "@/lib/client/backup";
+import { SERVER_MODE } from "@/lib/client/mode";
 import { useApp } from "@/lib/client/store";
 import { landingMode } from "@/lib/domain/views/session";
 
@@ -90,14 +91,14 @@ export default function LandingPage() {
     return (
       <div className="stack doc">
         <Intro />
-        <p>Nothing has been set up in this browser yet.</p>
+        <p>{SERVER_MODE ? "Nothing has been set up on this server yet." : "Nothing has been set up in this browser yet."}</p>
         <HowItWorks />
         <div className="stack">
           <div className="row">
             <ButtonLink href="/setup" variant="primary">Set up the platform (first admin)</ButtonLink>
           </div>
-          <Restore />
-          <p className="notice">Expected data here? Browsers can delete site data. Restore your latest backup.</p>
+          {SERVER_MODE ? null : <Restore />}
+          {SERVER_MODE ? null : <p className="notice">Expected data here? Browsers can delete site data. Restore your latest backup.</p>}
         </div>
       </div>
     );
