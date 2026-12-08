@@ -2,7 +2,7 @@
 //   DATABASE_URL=... npx vite-node scripts/seed-demo.ts <backup.json> [--force] [--demo-pdfs]
 // Refuses to touch a database that already holds data unless --force is given. Files in the backup go to the file store.
 // --demo-pdfs: the rehearsal accounts refer to placeholder files that were never stored; this writes a small real one-page
-// PDF for each (so opening it in the demo works) and points the data at it.
+// PDF for each (so opening it in the demo works) and points the data at it. Trial records are left alone: their files are sealed.
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { neon } from "@neondatabase/serverless";
@@ -72,7 +72,9 @@ if (demoPdfs) {
     }
     Object.values(o).forEach(walk);
   };
-  walk(db);
+  // Never inside trial records: changing a sealed file's fingerprint would make its seal read Tampered.
+  const { records: _sealed, ...rest } = db;
+  walk(rest);
 }
 
 let files = 0;
