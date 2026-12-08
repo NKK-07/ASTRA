@@ -13,11 +13,11 @@ describe("navigation rail", () => {
     const a = await bootstrapAdmin(h);
     const groups = navFor(h.state()!.db, { accountId: a.accountId, orgId: a.orgId });
     const labels = groups.flatMap((g) => g.items.map((i) => i.label));
-    expect(labels).toEqual(["Overview", "Verifications", "People", "Platform checklist", "Insights", "Reserved windows", "Audit log", "Guide", "Verify a record"]);
+    expect(labels).toEqual(["Overview", "Verifications", "People", "Platform checklist", "Insights", "Tested products", "Reserved windows", "Audit log", "Guide", "Verify a record"]);
     expect(groups.flatMap((g) => g.items).every((i) => i.count === undefined)).toBe(true);
   });
 
-  it("gives MoD oversight only insights, windows, audit, guide and verify", async () => {
+  it("gives MoD oversight only insights, tested products, windows, audit, guide and verify", async () => {
     const h = newHarness(COMMANDS);
     const a = await bootstrapAdmin(h);
     const r = await h.dispatch("addPlatformMember", { name: "Obs", email: "obs@example.com", role: "mod_oversight", passcode: await quickHash("temporary-pass") });
@@ -26,7 +26,7 @@ describe("navigation rail", () => {
     h.as(r.accountId, a.orgId);
     await h.dispatch("changePasscode", { previousHashB64: h.state()!.db.accounts[1].passcode.hashB64, passcode: await quickHash("chosen-passcode") });
     const labels = navFor(h.state()!.db, { accountId: r.accountId, orgId: a.orgId }).flatMap((g) => g.items.map((i) => i.label));
-    expect(labels).toEqual(["Insights", "Reserved windows", "Audit log", "Guide", "Verify a record"]);
+    expect(labels).toEqual(["Insights", "Tested products", "Reserved windows", "Audit log", "Guide", "Verify a record"]);
   });
 
   it("shows nothing when signed out and counts nothing pending on an empty platform", async () => {

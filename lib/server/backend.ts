@@ -193,7 +193,10 @@ export function clientDb(db: Db, actor: ActorRef | null): Db {
     id: "MEM-0000", accountId: "", orgId: platform.id, createdAt: platform.createdAt,
     grants: [{ role: "platform_admin" as const, status: "active" as const, grantedBy: { accountId: "", name: "", orgId: platform.id, orgName: platform.name, orgKind: "platform" as const, roles: [] }, grantedAt: platform.createdAt }]
   }] : [];
-  return { ...blank, orgs: db.orgs.filter((o) => o.verification.status === "verified"), memberships, meta: { ...db.meta } };
+  // Published Trial Passports are public by the firm's choice: their sealed contents and the tests they name, nothing else.
+  const records = db.records.filter((r) => r.seal && r.passport).map((r) => ({ ...r, verifications: [] }));
+  const facilityTests = db.facilityTests.filter((t) => records.some((r) => r.testId === t.id));
+  return { ...blank, orgs: db.orgs.filter((o) => o.verification.status === "verified"), memberships, records, facilityTests, meta: { ...db.meta } };
 }
 
 export async function readState(b: Backend, actor: ActorRef | null) {

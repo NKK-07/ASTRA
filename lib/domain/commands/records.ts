@@ -292,3 +292,35 @@ export const recordVerification: Command<{ recordId: Id; status: VerifyStatus }>
   rec.verifications.push({ status: input.status, at: ctx.now, by: actorStamp(db, ctx.actor!) });
   appendAudit(db, ctx, "record.verified", recTarget(rec), { record: rec.id, status: input.status }, scopeOf(rec));
 };
+
+// ---------- Trial Passport ----------
+
+/** The firm's own sealed record, for the firm's admin. Facility staff, other firms and signed-out callers get the same refusals as for any record. */
+function ownSealedRecord(db: Db, ctx: Ctx, recordId: unknown): TrialRecord {
+  if (!acting(db, ctx.actor)) throw new DomainError("forbidden", "Sign in first.");
+  const rec = recordFor(db, recordId);
+  if (!rec) throw notFound();
+  if (recordViewerKind(db, ctx.actor, rec) !== "firm") throw new DomainError("forbidden", "Only the firm that was tested can publish its Trial Passport.");
+  assertFirmCap(db, ctx.actor, rec.firmId, "firm.publish_passport");
+  if (!rec.seal) throw new DomainError("not_allowed_in_state", "Only a sealed record can become a Trial Passport.");
+  return rec;
+}
+
+/**
+ * Makes a sealed record public as a Trial Passport: anyone with the link can see its sealed contents and check the seal.
+ * Only the firm decides. The seal is unchanged: the passport flag is not part of the sealed record. Returns nothing.
+ */
+export const publishPassport: Command<{ recordId: Id }> = (db, ctx, input) => {
+  const rec = ownSealedRecord(db, ctx, input?.recordId);
+  if (rec.passport) throw new DomainError("conflict", "This Trial Passport is already published.");
+  rec.passport = { publishedAt: ctx.now, by: actorStamp(db, ctx.actor!) };
+  appendAudit(db, ctx, "record.passport_published", recTarget(rec), { record: rec.id }, scopeOf(rec));
+};
+
+/** Takes a published Trial Passport down again. Copies already downloaded still verify. Returns nothing. */
+export const withdrawPassport: Command<{ recordId: Id }> = (db, ctx, input) => {
+  const rec = ownSealedRecord(db, ctx, input?.recordId);
+  if (!rec.passport) throw new DomainError("not_allowed_in_state", "This Trial Passport is not published.");
+  delete rec.passport;
+  appendAudit(db, ctx, "record.passport_withdrawn", recTarget(rec), { record: rec.id }, scopeOf(rec));
+};

@@ -64,6 +64,8 @@ export const AUDIT_TEXT = {
   "record.signed": "Signed record {record}",
   "record.sealed": "Sealed record {record}",
   "record.verified": "Verified record {record}",
+  "record.passport_published": "Published the Trial Passport of record {record}",
+  "record.passport_withdrawn": "Withdrew the Trial Passport of record {record}",
   "backup.exported": "Exported a backup",
   "backup.imported": "Imported a backup",
   "backup.imported_history_changed": "Imported a backup that replaced the audit history ({auditBefore} entries before, {auditAfter} after)"

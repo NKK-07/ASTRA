@@ -383,6 +383,21 @@ a.pick[aria-current="true"]{background:var(--raise);box-shadow:inset 3px 0 0 var
 .pack-file-name,.pack-text{overflow-wrap:anywhere;white-space:pre-wrap}
 .pack-fingerprint{overflow-wrap:anywhere;word-break:break-all}
 .pack-thread{padding-left:12px;border-left:3px solid var(--line-strong)}
+
+/* ---------- Trial Passport pipeline and buyer dashboard ---------- */
+.pipeline{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+.pipeline-st{position:relative;display:flex;flex-direction:column;gap:2px;padding:14px 14px 14px 16px;border-top:6px solid var(--ok);background:var(--panel-2);margin-right:6px;min-width:0}
+.pipeline-st.is-next{border-top-style:dashed;border-top-color:var(--hazard);background:transparent;outline:1px dashed var(--line-strong);outline-offset:-1px}
+.pipeline-st b{font:700 20px/1.1 var(--display)}
+.pipeline-mark{position:absolute;top:12px;right:12px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:14px;background:var(--ok);color:var(--panel)}
+.is-next .pipeline-mark{background:var(--hazard);color:var(--ink)}
+.pipeline-state{font-size:13px;color:var(--muted)}
+.pipeline-line{font-size:14px;overflow-wrap:anywhere}
+.buyer-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:end}
+.passport-qr{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.passport-qr img{width:168px;height:168px;image-rendering:pixelated;background:#fff;padding:8px;border:1px solid var(--line-2)}
+@media (max-width:760px){.pipeline{grid-template-columns:minmax(0,1fr)}.pipeline-st{margin:0 0 6px}.buyer-filters{grid-template-columns:minmax(0,1fr)}.passport-qr{grid-template-columns:minmax(0,1fr)}}
+
 @media print{
   .pack{max-width:none}
   .pack .panel{break-inside:auto;box-shadow:none}

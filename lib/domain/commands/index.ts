@@ -14,7 +14,7 @@ import { approveApplication, createDraft, decideWaiver, deleteDraft, openStage, 
 import { raiseRequest, reopenRequest, respondToRequest, waiveRequest, withdrawRequest } from "./requests";
 import { requestSlot, reviewMilestone } from "./slots";
 import { addProposal, bump, publishWindow, reinstate } from "./allocation";
-import { addRecordFiles, createRecord, enterResult, recordVerification, sealRecord, signRecord } from "./records";
+import { addRecordFiles, createRecord, enterResult, recordVerification, publishPassport, sealRecord, signRecord, withdrawPassport } from "./records";
 import type { CommandMap, InputIn, ResultIn } from "./types";
 
 export const COMMANDS = {
@@ -31,7 +31,7 @@ export const COMMANDS = {
   decideWaiver, openStage, approveApplication, rejectApplication,
   raiseRequest, respondToRequest, reopenRequest, waiveRequest, withdrawRequest,
   requestSlot, reviewMilestone, addProposal, bump, reinstate, publishWindow,
-  createRecord, addRecordFiles, enterResult, signRecord, sealRecord, recordVerification,
+  createRecord, addRecordFiles, enterResult, signRecord, sealRecord, recordVerification, publishPassport, withdrawPassport,
   resetPasscode
 } as const satisfies CommandMap;
 

@@ -32,6 +32,8 @@ import { DUPLICATE_REQUEST_MESSAGE } from "@/lib/domain/commands/slots";
 import { activeRoles, can } from "@/lib/domain/permissions";
 import type { Db } from "@/lib/domain/types";
 import { DB_VALIDATOR_OPTS, validateDb } from "@/lib/domain/validateDb";
+import { buyerDashboard, filterBuyerRows, passportPage } from "@/lib/domain/views/passport";
+import { clientDb } from "@/lib/server/backend";
 import { accessLogView } from "@/lib/domain/views/accessLog";
 import { sealKeyNotice } from "@/lib/domain/views/admin";
 import { allocationRun, priorityLinesFor, recheck, ruleInput } from "@/lib/domain/views/allocation";
@@ -957,6 +959,59 @@ describe("T-092 steps 21 to 31: window, allocation, record, seal, verify, oversi
     const alpha = loaded.accounts.find((a) => a.email === "firma@example.test")!;
     expect(await verifyPasscode("firm-a-passcode", alpha.passcode)).toBe(true);
     expect(guideStages(loaded).map((s) => s.state)).toEqual(Array(12).fill("done"));
+  });
+
+  it("step 32: Firm Admin A publishes REC-0001 as a Trial Passport; it is public signed out, verifies Valid, appears on the buyer dashboard, and can be withdrawn", async () => {
+    const oversight = { accountId: obs.accountId, orgId: admin.orgId };
+    const sealBefore = db().records[0].seal;
+    expect(passportPage(db(), "REC-0001")).toBeNull();
+    expect(clientDb(db(), null).records).toEqual([]);
+
+    // only the tested firm's admin may publish
+    asStaff(staff.operator);
+    expect(recordPage(db(), staffWho(staff.operator), "REC-0001", "2026-11-03")!.canManagePassport).toBe(false);
+    await expect(h.dispatch("publishPassport", { recordId: "REC-0001" })).rejects.toMatchObject({ code: "forbidden" });
+    h.as(oversight.accountId, oversight.orgId);
+    await expect(h.dispatch("publishPassport", { recordId: "REC-0001" })).rejects.toMatchObject({ code: "forbidden" });
+
+    asFirmAdmin();
+    expect(recordPage(db(), firmWho(), "REC-0001", "2026-11-03")).toMatchObject({ canManagePassport: true, passportPublishedAt: null });
+    await h.dispatch("publishPassport", { recordId: "REC-0001" });
+    await expect(h.dispatch("publishPassport", { recordId: "REC-0001" })).rejects.toMatchObject({ code: "conflict" });
+    expect(db().records[0].seal).toStrictEqual(sealBefore);
+    expect(db().audit.at(-1)).toMatchObject({ action: "record.passport_published", target: { kind: "record", id: "REC-0001" } });
+
+    const page = passportPage(db(), "REC-0001")!;
+    expect(page).toMatchObject({ firm: "Alpha Defence Pvt Ltd", facility: "Proof Range A", outcome: "passed", qaSigned: false });
+    expect(page.stations.map((st) => [st.key, st.state])).toEqual([["firm", "done"], ["range", "done"], ["qa", "phase2"], ["buyer", "done"]]);
+
+    // signed out, the projection carries the published record and nothing else, and it still verifies Valid
+    const pub = clientDb(db(), null);
+    expect(pub.records.map((r) => r.id)).toEqual(["REC-0001"]);
+    expect(pub.records[0].verifications).toEqual([]);
+    expect(pub.applications).toEqual([]);
+    expect(pub.audit).toEqual([]);
+    const pubPage = passportPage(pub, "REC-0001")!;
+    expect(pubPage.family).toBe(page.family);
+    const verdict = await verifyPOST(post("verify", { record: buildCanonical(pub.records[0], pub.meta.instanceId), seal: pub.records[0].seal }));
+    expect(await verdict.json()).toMatchObject({ status: "valid" });
+
+    // the buyer dashboard: oversight sees it, a firm does not
+    const dash = buyerDashboard(db(), oversight)!;
+    expect(dash.rows.map((r) => r.id)).toEqual(["REC-0001"]);
+    expect(dash.totals).toMatchObject({ passports: 1, products: 1, firms: 1, facilities: 1, passed: 1, qaSigned: 0 });
+    expect(filterBuyerRows(dash.rows, { q: "alpha", family: "", outcome: "", qaOnly: false })).toHaveLength(1);
+    expect(filterBuyerRows(dash.rows, { q: "", family: "", outcome: "failed", qaOnly: false })).toHaveLength(0);
+    expect(filterBuyerRows(dash.rows, { q: "", family: "", outcome: "", qaOnly: true })).toHaveLength(0);
+    expect(buyerDashboard(db(), firmWho())).toBeNull();
+
+    // withdrawn: gone from the public projection and the dashboard
+    await h.dispatch("withdrawPassport", { recordId: "REC-0001" });
+    expect(passportPage(db(), "REC-0001")).toBeNull();
+    expect(clientDb(db(), null).records).toEqual([]);
+    expect(buyerDashboard(db(), oversight)!.rows).toEqual([]);
+    await expect(h.dispatch("withdrawPassport", { recordId: "REC-0001" })).rejects.toMatchObject({ code: "not_allowed_in_state" });
+    await checkInvariants();
   });
 });
 

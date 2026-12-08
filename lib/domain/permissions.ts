@@ -9,7 +9,7 @@ export { activeRoles } from "./stamp";
 export type Cap =
   | "platform.manage_people" | "platform.verify_orgs" | "platform.confirm_roles" | "platform.edit_checklist" | "platform.backup"
   | "oversight.view" | "audit.view_all"
-  | "firm.edit_profile" | "firm.apply" | "firm.respond" | "firm.request_slot" | "firm.view_access_log" | "firm.add_record_files"
+  | "firm.edit_profile" | "firm.apply" | "firm.respond" | "firm.request_slot" | "firm.view_access_log" | "firm.add_record_files" | "firm.publish_passport"
   | "facility.edit_profile" | "facility.edit_tests" | "facility.manage_staff" | "facility.edit_checklist"
   | "facility.review" | "facility.raise_request" | "facility.decide" | "facility.edit_rule" | "facility.manage_windows"
   | "facility.review_milestone" | "facility.create_record" | "facility.add_record_files" | "facility.enter_result" | "facility.seal";
@@ -22,7 +22,7 @@ const FACILITY_VIEW_AND_ASK: Cap[] = ["facility.review", "facility.raise_request
 export const ROLE_CAPS: Record<CapRole, Cap[]> = {
   platform_admin: ["platform.manage_people", "platform.verify_orgs", "platform.confirm_roles", "platform.edit_checklist", "platform.backup", "oversight.view", "audit.view_all"],
   mod_oversight: ["oversight.view", "audit.view_all"],
-  firm_admin: ["firm.edit_profile", "firm.apply", "firm.respond", "firm.request_slot", "firm.view_access_log", "firm.add_record_files"],
+  firm_admin: ["firm.edit_profile", "firm.apply", "firm.respond", "firm.request_slot", "firm.view_access_log", "firm.add_record_files", "firm.publish_passport"],
   facility_owner: [
     "facility.edit_profile", "facility.edit_tests", "facility.manage_staff", "facility.edit_checklist", ...FACILITY_VIEW_AND_ASK,
     "facility.decide", "facility.create_record", "facility.add_record_files", "facility.seal"

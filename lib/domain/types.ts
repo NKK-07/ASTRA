@@ -305,6 +305,8 @@ export interface TrialRecord {
   result?: { outcome: Outcome; remarks: string; notConductedReason?: string; enteredBy: ActorStamp; at: ISODateTime };
   signoffs: Signoff[];
   seal?: Seal;
+  /** The firm published this sealed record as a public Trial Passport. Absent means private. Not part of the seal. */
+  passport?: { publishedAt: ISODateTime; by: ActorStamp };
   verifications: { status: VerifyStatus; at: ISODateTime; by: ActorStamp | null }[]; // append-only
   createdAt: ISODateTime; createdBy: ActorStamp;
 }

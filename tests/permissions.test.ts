@@ -34,6 +34,7 @@ const MATRIX: Record<Cap, Abbr[]> = {
   "firm.request_slot": ["FA"],
   "firm.view_access_log": ["FA"],
   "firm.add_record_files": ["FA"],
+  "firm.publish_passport": ["FA"],
   "facility.edit_profile": ["FO"],
   "facility.edit_tests": ["FO", "RA"],
   "facility.manage_staff": ["FO"],

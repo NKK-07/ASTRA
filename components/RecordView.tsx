@@ -3,6 +3,7 @@
 // Sealing: the browser builds the canonical record, the sealing service signs it, the browser checks the fingerprint it
 // got back, and only then does sealRecord store the seal (the command builds the string again and compares).
 import Link from "next/link";
+import QRCode from "qrcode";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import ConfirmDialog from "./ConfirmDialog";
 import FileLink from "./FileLink";
@@ -63,6 +64,7 @@ export function RecordView({ recordId }: { recordId: string }) {
       <SignoffsPanel recordId={recordId} />
       <SealPanel recordId={recordId} />
       {page.sealed ? <VerifyPanel recordId={recordId} /> : null}
+      {page.sealed && (page.canManagePassport || page.passportPublishedAt) ? <PassportPanel recordId={recordId} /> : null}
     </>
   );
 }
@@ -386,6 +388,72 @@ function VerifyPanel({ recordId }: { recordId: string }) {
           </dl>
         </Disclosure>
       </div>
+    </Panel>
+  );
+}
+
+// ---------- Trial Passport ----------
+
+function PassportPanel({ recordId }: { recordId: string }) {
+  const page = usePage(recordId);
+  const [confirm, setConfirm] = useState<"publish" | "withdraw" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [qr, setQr] = useState<string | null>(null);
+  const [url, setUrl] = useState("");
+  const publishedAt = page.passportPublishedAt;
+
+  useEffect(() => {
+    if (!publishedAt) { setQr(null); return; }
+    const link = `${window.location.origin}/passport/${encodeURIComponent(recordId)}`;
+    setUrl(link);
+    let live = true;
+    QRCode.toDataURL(link, { margin: 1, width: 336, errorCorrectionLevel: "M" }).then((d) => { if (live) setQr(d); }).catch(() => { if (live) setQr(null); });
+    return () => { live = false; };
+  }, [publishedAt, recordId]);
+
+  async function run(kind: "publish" | "withdraw") {
+    setBusy(true); setError(null);
+    try { await dispatch(kind === "publish" ? "publishPassport" : "withdrawPassport", { recordId }); setConfirm(null); }
+    catch (e) { setError(e instanceof Error ? e.message : "That did not work. Nothing was changed."); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <Panel title="Trial Passport" meta={publishedAt ? "Published" : "Private"}>
+      <div className="pb stack">
+        {publishedAt ? (
+          <div className="passport-qr">
+            {qr ? <img src={qr} alt={`QR code for the Trial Passport at ${url}`} /> : <span className="muted">Making the QR code…</span>}
+            <div className="stack">
+              <p>Published on {formatDateTime(publishedAt)}. Anyone who scans this code, a buyer, a QA body or a prime contractor, sees the sealed record and checks its seal without an account.</p>
+              <p className="mono small">{url}</p>
+              <div className="row">
+                <Link className="btn p" href={`/passport/${encodeURIComponent(recordId)}`}>Open the passport</Link>
+                {page.canManagePassport ? <Button onClick={() => setConfirm("withdraw")}>Withdraw</Button> : null}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <>
+            <p>Publish this sealed record as a Trial Passport so a buyer can check it in seconds. You decide; nothing is public until you publish.</p>
+            <div className="row"><Button variant="primary" onClick={() => setConfirm("publish")}>Publish Trial Passport</Button></div>
+          </>
+        )}
+        {error ? <Alert>{error}</Alert> : null}
+      </div>
+      <ConfirmDialog
+        open={confirm === "publish"} title="Publish this Trial Passport?" confirmLabel="Publish" busy={busy} busyLabel="Publishing…"
+        onConfirm={() => void run("publish")} onCancel={() => setConfirm(null)}
+      >
+        <p>Anyone with the link will see the sealed record: product, test range, test, date, outcome, remarks, sign-offs with names, and file names with their fingerprints. The files themselves stay private. You can withdraw it later; copies already downloaded will still verify.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirm === "withdraw"} title="Withdraw this Trial Passport?" confirmLabel="Withdraw" busy={busy} busyLabel="Withdrawing…" danger
+        onConfirm={() => void run("withdraw")} onCancel={() => setConfirm(null)}
+      >
+        <p>The public link stops working. Copies already downloaded still verify.</p>
+      </ConfirmDialog>
     </Panel>
   );
 }

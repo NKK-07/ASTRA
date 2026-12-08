@@ -42,7 +42,7 @@ export function navFor(db: Db, session: ActorRef | null): NavGroup[] {
     if (isAdmin) {
       work.push(item("/admin", "Overview"), item("/admin/verifications", "Verifications", pendingVerificationCount(db)), item("/admin/people", "People"), item("/admin/checklist", "Platform checklist"));
     }
-    if (can(db, actor, "oversight.view")) work.push(item("/ministry", "Insights"), item("/windows", "Reserved windows"));
+    if (can(db, actor, "oversight.view")) work.push(item("/ministry", "Insights"), item("/tested-products", "Tested products"), item("/windows", "Reserved windows"));
     return [group(null, work), group("Reference", SHARED_REFERENCE)];
   }
 

@@ -116,6 +116,10 @@ export interface RecordPage {
   canSeal: boolean;
   /** Anyone who can see the record may verify it. */
   canVerify: boolean;
+  /** The firm's admin may publish or withdraw the sealed record as a public Trial Passport. */
+  canManagePassport: boolean;
+  /** When the record was published as a Trial Passport; null while private. */
+  passportPublishedAt: ISODateTime | null;
 }
 
 /** Everything the record page needs; null when the record does not exist or the person may not see it. */
@@ -160,6 +164,8 @@ export function recordPage(db: Db, viewer: ActorRef | null | undefined, recordId
     canAddFiles: open && ((staff && can(db, viewer, "facility.add_record_files")) || (kind === "firm" && can(db, viewer, "firm.add_record_files") && !!facility?.settings.firmMayAddRecordFiles)),
     canEnterResult: open && staff && can(db, viewer, "facility.enter_result"),
     canSeal: open && staff && can(db, viewer, "facility.seal"),
-    canVerify: true
+    canVerify: true,
+    canManagePassport: !open && kind === "firm" && can(db, viewer, "firm.publish_passport"),
+    passportPublishedAt: record.passport?.publishedAt ?? null
   };
 }
