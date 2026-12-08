@@ -11,6 +11,8 @@ import FilePicker from "./FilePicker";
 import VerdictBlock, { FileCheck } from "./VerdictBlock";
 import { Alert, Banner, Button, Disclosure, EmptyState, Head, Input, Panel, Select, StatusLine, Tag, Textarea, useFocusFirstInvalid, usePageTitle } from "./ui";
 import { formatDate, formatDateTime } from "@/lib/client/format";
+import { STORY_MODE } from "@/lib/client/mode";
+import { storyPassportLink } from "@/lib/client/story";
 import { dispatch, useApp } from "@/lib/client/store";
 import { verifyWithServer } from "@/lib/client/verifyClient";
 import { istDate } from "@/lib/core/dates";
@@ -405,10 +407,16 @@ function PassportPanel({ recordId }: { recordId: string }) {
 
   useEffect(() => {
     if (!publishedAt) { setQr(null); return; }
-    const link = `${window.location.origin}/passport/${encodeURIComponent(recordId)}`;
-    setUrl(link);
+    const plain = `${window.location.origin}/passport/${encodeURIComponent(recordId)}`;
     let live = true;
-    QRCode.toDataURL(link, { margin: 1, width: 336, errorCorrectionLevel: "M" }).then((d) => { if (live) setQr(d); }).catch(() => { if (live) setQr(null); });
+    // In story mode the record lives only in this browser, so the sealed record rides in the link itself.
+    const db = useApp.getState().db;
+    const made = STORY_MODE && db ? storyPassportLink(db, recordId, window.location.origin) : Promise.resolve(plain);
+    made.then((link) => {
+      const l = link ?? plain;
+      if (live) setUrl(l);
+      return QRCode.toDataURL(l, { margin: 2, width: STORY_MODE ? 520 : 336, errorCorrectionLevel: STORY_MODE ? "L" : "M" });
+    }).then((d) => { if (live) setQr(d); }).catch(() => { if (live) setQr(null); });
     return () => { live = false; };
   }, [publishedAt, recordId]);
 
@@ -423,13 +431,13 @@ function PassportPanel({ recordId }: { recordId: string }) {
     <Panel title="Trial Passport" meta={publishedAt ? "Published" : "Private"}>
       <div className="pb stack">
         {publishedAt ? (
-          <div className="passport-qr">
+          <div className={`passport-qr${STORY_MODE ? " big" : ""}`}>
             {qr ? <img src={qr} alt={`QR code for the Trial Passport at ${url}`} /> : <span className="muted">Making the QR code…</span>}
             <div className="stack">
               <p>Published on {formatDateTime(publishedAt)}. Anyone who scans this code, a buyer, a QA body or a prime contractor, sees the sealed record and checks its seal without an account.</p>
-              <p className="mono small">{url}</p>
+              <p className="mono small passport-url">{STORY_MODE ? `${url.split("#")[0]}#…` : url}</p>
               <div className="row">
-                <Link className="btn p" href={`/passport/${encodeURIComponent(recordId)}`}>Open the passport</Link>
+                {STORY_MODE ? <a className="btn p" href={url}>Open the passport</a> : <Link className="btn p" href={`/passport/${encodeURIComponent(recordId)}`}>Open the passport</Link>}
                 {page.canManagePassport ? <Button onClick={() => setConfirm("withdraw")}>Withdraw</Button> : null}
               </div>
             </div>

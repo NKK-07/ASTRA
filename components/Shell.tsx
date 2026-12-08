@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { SERVER_MODE } from "@/lib/client/mode";
+import { SERVER_MODE, STORY_MODE } from "@/lib/client/mode";
 import { chooseOrganisation, signOut } from "@/lib/client/session";
 import { useApp } from "@/lib/client/store";
 import { truncate } from "@/lib/core/text";
@@ -25,8 +25,13 @@ export function SkipLink() {
   return <a className="skip-link" href="#main">Skip to main content</a>;
 }
 
+export const STORY_BANNER = "Story mode: a private copy in this browser. Nothing here touches the live platform.";
+
 export function ProtoBanner() {
-  return <div className="proto-banner" role="note">{SERVER_MODE ? SERVER_BANNER : PROTOTYPE_BANNER}</div>;
+  // Story mode is known only in the browser; reading it after mount keeps the server and client render the same.
+  const [story, setStory] = useState(false);
+  useEffect(() => setStory(STORY_MODE), []);
+  return <div className={`proto-banner${story ? " story" : ""}`} role="note">{story ? STORY_BANNER : SERVER_MODE ? SERVER_BANNER : PROTOTYPE_BANNER}</div>;
 }
 
 export function BrandLink({ href = "/" }: { href?: string }) {

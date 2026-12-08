@@ -13,8 +13,11 @@ import { MIGRATIONS, SCHEMA_VERSION, migrate, type Migration } from "../domain/m
 import { emptyDb } from "../domain/schema";
 import { DB_VALIDATOR_OPTS, validateDb } from "../domain/validateDb";
 import type { Db } from "../domain/types";
+import { STORY_DB_NAME, STORY_MODE } from "./mode";
 
 export const DB_NAME = "astratest-bharat";
+/** The real database, or the private copy while this tab is in story mode. */
+const defaultName = (): string => (STORY_MODE ? STORY_DB_NAME : DB_NAME);
 export const IDB_VERSION = 1; // changes only when object stores are added
 export const KEEP_SNAPSHOTS = 3;
 const OLD_LOCAL_STORAGE_KEY = "astratest-bharat-v1"; // the old seeded state; removed on first boot
@@ -77,7 +80,7 @@ interface Loaded { name: string; conn: AstraDb; o: Resolved; flags: { closed: bo
 
 function resolve(opts: LoadOptions = {}): Resolved {
   return {
-    name: opts.name ?? DB_NAME,
+    name: opts.name ?? defaultName(),
     targetVersion: opts.targetVersion ?? SCHEMA_VERSION,
     migrations: opts.migrations ?? MIGRATIONS,
     now: opts.now ?? new Date().toISOString(),
@@ -219,7 +222,7 @@ export function __resetLoaderForTests(opts: { close?: boolean } = {}): void {
 }
 
 /** The browser's storage for the dispatcher. Each storage object owns the connection it first loaded. */
-export function idbStorage(name: string = DB_NAME, opts: Omit<LoadOptions, "name"> = {}): DbStorage {
+export function idbStorage(name: string = defaultName(), opts: Omit<LoadOptions, "name"> = {}): DbStorage {
   let pending: Promise<Loaded> | undefined;
   const loaded = () => {
     if (!pending) {

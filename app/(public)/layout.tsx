@@ -14,6 +14,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
         <BrandLink />
         <div className="sp" />
         <nav aria-label="Main" className="public-nav">
+          <Link href="/story">Story</Link>
           <Link href="/sign-in">Sign in</Link>
           <Link href="/guide">Guide</Link>
           <Link href="/verify">Verify a record</Link>

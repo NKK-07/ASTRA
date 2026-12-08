@@ -12,6 +12,8 @@ import { applyServerState, useApp, type LoadErrorInfo } from "@/lib/client/store
 import { INSECURE_CONTEXT_MESSAGE, cryptoAvailable } from "@/lib/core/passcode";
 import { resolveSession } from "@/lib/domain/views/session";
 import { Button, Head, LoadingScreen, Panel } from "./ui";
+import StoryGuide from "./StoryGuide";
+import { STORY_MODE } from "@/lib/client/mode";
 
 const BROADCAST = "astratest-db";
 
@@ -134,5 +136,6 @@ export default function DbGate({ children }: { children: ReactNode }) {
   if (status === "error" && error) return <GateError error={error} />;
   if (status !== "ready") return <LoadingScreen />;
   // Pages read their query string with useQuery (lib/client/query.ts), which needs a Suspense boundary above it.
-  return <Suspense fallback={<LoadingScreen />}>{children}</Suspense>;
+  // The story guide sits outside the boundary, so a page that is still loading never unmounts it.
+  return <><Suspense fallback={<LoadingScreen />}>{children}</Suspense>{STORY_MODE ? <StoryGuide /> : null}</>;
 }

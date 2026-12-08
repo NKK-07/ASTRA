@@ -1,6 +1,8 @@
 // Trial Passports: sealed records a firm chose to publish. The public passport page and the buyer dashboard read them
 // here (docs/architecture.md, pipeline: firm, test range, QA, buyer). Pure.
+import type { CanonicalRecordV2, Seal } from "../../core/seal";
 import { can } from "../permissions";
+import { roleLabel } from "../roles";
 import type { ActorRef } from "../stamp";
 import type { Db, Id, ISODate, ISODateTime, Outcome, SignoffRole, TrialRecord } from "../types";
 import { OUTCOME_LABELS, signoffLabel } from "./records";
@@ -66,6 +68,35 @@ export function passportPage(db: Db, recordId: Id): PassportPage | null {
     sealedAt: r.seal.signedAt, publishedAt: r.passport.publishedAt, devKey: r.seal.dev,
     fileCount: r.files.length,
     stations
+  };
+}
+
+/** What the passport page shows, without the stored record: the same for a stored passport and for a link. */
+export type PassportShown = Omit<PassportPage, "record">;
+
+/**
+ * The passport for a sealed record that travelled in a link (lib/core/passportLink.ts). Everything shown comes from the
+ * sealed record itself, so the seal check covers it; only the publication time travels outside the seal, as it does for
+ * a stored passport. Organisations are shown by side: the firm representative for the firm, every other role for the range.
+ */
+export function passportFromSealed(c: CanonicalRecordV2, seal: Seal, publishedAt: ISODateTime): PassportShown {
+  const label = (role: string) => (role === "firm_representative" ? "Firm representative" : roleLabel(role as never) ?? role);
+  const signers: PassportSigner[] = c.signoffs.map((s) => ({ role: label(s.role), org: s.role === "firm_representative" ? c.names.firm : c.names.facility, at: s.at }));
+  const qa = c.signoffs.filter((s) => QA_ROLES.includes(s.role as SignoffRole));
+  const range = c.signoffs.filter((s) => s.role !== "firm_representative" && !QA_ROLES.includes(s.role as SignoffRole));
+  const outcome = c.result.outcome as Outcome;
+  return {
+    id: c.id, firm: c.names.firm, facility: c.names.facility, product: c.names.product, test: c.names.test, family: "",
+    date: c.date, outcome, outcomeLabel: OUTCOME_LABELS[outcome], remarks: c.result.remarks, acceptanceCriterion: c.acceptanceCriterion,
+    signers, qaSigned: qa.length > 0, sealedAt: seal.signedAt, publishedAt, devKey: seal.dev, fileCount: c.files.length,
+    stations: [
+      { key: "firm", title: "Firm", state: "done", lines: [c.names.firm, c.names.product] },
+      { key: "range", title: "Test range", state: "done", lines: [c.names.facility, `${c.names.test}, ${c.date}`, ...(range.length ? [`Signed by ${range.map((s) => label(s.role)).join(", ")}`] : [])] },
+      qa.length
+        ? { key: "qa", title: "Quality assurance", state: "done", lines: [`Signed inside the record by ${qa.map((s) => label(s.role)).join(", ")}`] }
+        : { key: "qa", title: "Quality assurance", state: "phase2", lines: ["No QA sign-off on this record. Outside certifiers join in phase 2."] },
+      { key: "buyer", title: "Buyer", state: "done", lines: [`Published for buyers on ${publishedAt.slice(0, 10)}`] }
+    ]
   };
 }
 

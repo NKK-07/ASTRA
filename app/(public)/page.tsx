@@ -74,6 +74,20 @@ function Restore({ onRestored }: { onRestored?: () => void }) {
   );
 }
 
+function StoryCallout() {
+  return (
+    <div className="panel story-callout">
+      <div className="pb row">
+        <div className="stack" style={{ flex: 1, gap: 2 }}>
+          <strong>See the whole pipeline in two minutes</strong>
+          <span className="muted small">The real app on a private copy: apply, allocate, sign, seal, publish, scan. Nothing touches live data.</span>
+        </div>
+        <ButtonLink href="/story" variant="primary">Story</ButtonLink>
+      </div>
+    </div>
+  );
+}
+
 export default function LandingPage() {
   usePageTitle("Welcome");
   const router = useRouter();
@@ -91,6 +105,7 @@ export default function LandingPage() {
     return (
       <div className="stack doc">
         <Intro />
+        <StoryCallout />
         <p>{SERVER_MODE ? "Nothing has been set up on this server yet." : "Nothing has been set up in this browser yet."}</p>
         <HowItWorks />
         <div className="stack">
@@ -107,6 +122,7 @@ export default function LandingPage() {
   return (
     <div className="stack doc">
       <Intro />
+      <StoryCallout />
       <HowItWorks />
       <ul className="action-list">
         <li><Link href="/sign-in">Sign in</Link></li>
